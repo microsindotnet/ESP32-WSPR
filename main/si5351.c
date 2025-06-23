@@ -66,7 +66,6 @@ static uint32_t xtal_freq[2];
 int32_t ref_correction[2];
 
 static uint8_t clkin_div;
-static uint8_t i2c_bus_addr;
 static bool clk_first_set[8];
 
 /*

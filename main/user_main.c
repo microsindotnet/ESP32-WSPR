@@ -48,10 +48,11 @@ SOFTWARE.
 #include "esp_timer.h"
 #include "esp_err.h"
 #include "esp_wifi.h"
+// #include "esp_event_loop.h"
 #include "esp_event.h"
-#include "esp_event_loop.h"
 #include "esp_system.h"
-#include "esp_spi_flash.h"
+// #include "esp_spi_flash.h"
+#include "spi_flash_mmap.h"
 #include "esp_log.h"
 #include "esp_sleep.h"
 #include "esp_attr.h"
@@ -70,7 +71,9 @@ SOFTWARE.
 #include "wspr.h"
 #include "sdkconfig.h"
 
-static void periodic_timer_callback(void* arg);
+#include "nvsapp.h"
+
+static void periodic_timer_callback(void *arg);
 
 static const char *TAG = "main";
 
@@ -81,66 +84,169 @@ static const char *TAG = "main";
  *      SCL to ESP32 GPIO19
  *      SDA to ESP32 GPIO18
  */
-
-#define I2C_MASTER_SCL_IO	CONFIG_GPIO_SCL_PIN
-#define I2C_MASTER_SDA_IO	CONFIG_GPIO_SDA_PIN
-
-/*
- * Set the WiFi info
- */
-#define WIFI_SSID CONFIG_WIFI_SSID
-#define WIFI_PASS CONFIG_WIFI_PASS
+#define I2C_MASTER_SCL_IO CONFIG_GPIO_SCL_PIN
+#define I2C_MASTER_SDA_IO CONFIG_GPIO_SDA_PIN
 
 /*
  * SNTP server
  */
 #define SNTP_SERVER CONFIG_SNTP_SERVER
 
-/*
- * FreeRTOS event group to signal when we are connected & ready to
- * make a request
- */
-static EventGroupHandle_t wifi_event_group;
+/* The event group allows multiple bits for each event, but we only care about two events:
+ * - we are connected to the AP with an IP
+ * - we failed to connect after the maximum amount of retries */
+#define WIFI_CONNECTED_BIT BIT0
+#define WIFI_FAIL_BIT      BIT1
 
-/*
- * The event group allows multiple bits for each event, but we
- * only care about one event - are we connected to the AP with
- * an IP?
- */
-const int CONNECTED_BIT = BIT0;
+#define EXAMPLE_ESP_MAXIMUM_RETRY 100
 
-#define EXAMPLE_ESP_MAXIMUM_RETRY  100
+#define TIME_RETRY_COUNT 10
 
-#define TIME_RETRY_COUNT    10
+#define CONFIG_ESP_WPA3_SAE_PWE_BOTH 1
+#define CONFIG_ESP_WIFI_PW_ID ""
+#if CONFIG_ESP_WPA3_SAE_PWE_HUNT_AND_PECK
+#define ESP_WIFI_SAE_MODE WPA3_SAE_PWE_HUNT_AND_PECK
+#define EXAMPLE_H2E_IDENTIFIER ""
+#elif CONFIG_ESP_WPA3_SAE_PWE_HASH_TO_ELEMENT
+#define ESP_WIFI_SAE_MODE WPA3_SAE_PWE_HASH_TO_ELEMENT
+#define EXAMPLE_H2E_IDENTIFIER CONFIG_ESP_WIFI_PW_ID
+#elif CONFIG_ESP_WPA3_SAE_PWE_BOTH
+#define ESP_WIFI_SAE_MODE WPA3_SAE_PWE_BOTH
+#define EXAMPLE_H2E_IDENTIFIER CONFIG_ESP_WIFI_PW_ID
+#endif
+
+#define CONFIG_ESP_WIFI_AUTH_WPA2_PSK 1
+#if CONFIG_ESP_WIFI_AUTH_OPEN
+#define ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD WIFI_AUTH_OPEN
+#elif CONFIG_ESP_WIFI_AUTH_WEP
+#define ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD WIFI_AUTH_WEP
+#elif CONFIG_ESP_WIFI_AUTH_WPA_PSK
+#define ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD WIFI_AUTH_WPA_PSK
+#elif CONFIG_ESP_WIFI_AUTH_WPA2_PSK
+#define ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD WIFI_AUTH_WPA2_PSK
+#elif CONFIG_ESP_WIFI_AUTH_WPA_WPA2_PSK
+#define ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD WIFI_AUTH_WPA_WPA2_PSK
+#elif CONFIG_ESP_WIFI_AUTH_WPA3_PSK
+#define ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD WIFI_AUTH_WPA3_PSK
+#elif CONFIG_ESP_WIFI_AUTH_WPA2_WPA3_PSK
+#define ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD WIFI_AUTH_WPA2_WPA3_PSK
+#elif CONFIG_ESP_WIFI_AUTH_WAPI_PSK
+#define ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD WIFI_AUTH_WAPI_PSK
+#endif
 
 static void obtain_time(void);
 static void initialize_sntp(void);
-static void initialise_wifi(void);
-static esp_err_t event_handler(void *ctx, system_event_t *event);
+/* FreeRTOS event group to signal when we are connected*/
+static EventGroupHandle_t s_wifi_event_group;
+static int s_retry_num = 0;
+
+static void event_handler(void* arg, esp_event_base_t event_base,
+                                int32_t event_id, void* event_data)
+{
+    if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
+        esp_wifi_connect();
+    } else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
+        if (s_retry_num < EXAMPLE_ESP_MAXIMUM_RETRY) {
+            esp_wifi_connect();
+            s_retry_num++;
+            ESP_LOGI(TAG, "retry to connect to the AP");
+        } else {
+            xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
+        }
+        ESP_LOGI(TAG,"connect to the AP fail");
+    } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
+        ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
+        ESP_LOGI(TAG, "got ip:" IPSTR, IP2STR(&event->ip_info.ip));
+        s_retry_num = 0;
+        xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
+    }
+}
+
+void wifi_init_sta(void)
+{
+    s_wifi_event_group = xEventGroupCreate();
+
+    ESP_ERROR_CHECK(esp_netif_init());
+
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    esp_netif_create_default_wifi_sta();
+
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&cfg));
+
+    esp_event_handler_instance_t instance_any_id;
+    esp_event_handler_instance_t instance_got_ip;
+    ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT,
+                                                        ESP_EVENT_ANY_ID,
+                                                        &event_handler,
+                                                        NULL,
+                                                        &instance_any_id));
+    ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT,
+                                                        IP_EVENT_STA_GOT_IP,
+                                                        &event_handler,
+                                                        NULL,
+                                                        &instance_got_ip));
+
+    wifi_config_t wifi_config = {
+        .sta = {
+            //.ssid = (uint8_t*)nvdata.wifissid/*EXAMPLE_ESP_WIFI_SSID*/,
+            //.password = (uint8_t*)nvdata.wifipass/*EXAMPLE_ESP_WIFI_PASS*/,
+            /* Authmode threshold resets to WPA2 as default if password matches WPA2 standards (password len => 8).
+             * If you want to connect the device to deprecated WEP/WPA networks, Please set the threshold value
+             * to WIFI_AUTH_WEP/WIFI_AUTH_WPA_PSK and set the password with length and format matching to
+             * WIFI_AUTH_WEP/WIFI_AUTH_WPA_PSK standards.
+             */
+            .threshold.authmode = ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD,
+            .sae_pwe_h2e = ESP_WIFI_SAE_MODE,
+            .sae_h2e_identifier = EXAMPLE_H2E_IDENTIFIER,
+        },
+    };
+    memcpy(wifi_config.sta.ssid, nvdata.wifissid, sizeof(wifi_config.sta.ssid));
+    memcpy(wifi_config.sta.password, nvdata.wifipass, sizeof(wifi_config.sta.password));
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA) );
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config) );
+    ESP_ERROR_CHECK(esp_wifi_start() );
+
+    ESP_LOGI(TAG, "wifi_init_sta finished.");
+
+    /* Waiting until either the connection is established (WIFI_CONNECTED_BIT) or connection failed for the maximum
+     * number of re-tries (WIFI_FAIL_BIT). The bits are set by event_handler() (see above) */
+    EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group,
+            WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
+            pdFALSE,
+            pdFALSE,
+            portMAX_DELAY);
+
+    /* xEventGroupWaitBits() returns the bits before the call returned, hence we can test which event actually
+     * happened. */
+    if (bits & WIFI_CONNECTED_BIT) {
+        ESP_LOGI(TAG, "connected to ap SSID:%s password:%s",
+                 nvdata.wifissid, nvdata.wifipass);
+    } else if (bits & WIFI_FAIL_BIT) {
+        ESP_LOGI(TAG, "Failed to connect to SSID:%s, password:%s",
+                 nvdata.wifissid, nvdata.wifipass);
+    } else {
+        ESP_LOGE(TAG, "UNEXPECTED EVENT");
+    }
+}
 
 /*
  *
  */
-static void
-obtain_time(void)
+static void obtain_time(void)
 {
     int retry;
     time_t now = 0;
-    struct tm timeinfo = { 0 };
+    struct tm timeinfo = {0};
 
-    ESP_ERROR_CHECK( nvs_flash_init() );
-    initialise_wifi();
+    wifi_init_sta();
 
-    /*
-     * Wait for WiFi connected event
-     */
-    xEventGroupWaitBits(wifi_event_group, CONNECTED_BIT,
-                        false, true, portMAX_DELAY);
     initialize_sntp();
 
     // wait for time to be set
     retry = TIME_RETRY_COUNT;
-    while(timeinfo.tm_year < (2016 - 1900) && (retry-- > 0)) {
+    while (timeinfo.tm_year < (2016 - 1900) && (retry-- > 0))
+    {
         ESP_LOGI(TAG, "Waiting for system time to be set... (%d)", retry);
         vTaskDelay(2000 / portTICK_PERIOD_MS);
         time(&now);
@@ -150,11 +256,7 @@ obtain_time(void)
     // Leave the WiFi running so SNTP can poll
 }
 
-/*
- *
- */
-static void
-initialize_sntp(void)
+static void initialize_sntp(void)
 {
 
     ESP_LOGI(TAG, "Initializing SNTP");
@@ -163,63 +265,12 @@ initialize_sntp(void)
     sntp_init();
 }
 
-/*
- *
- */
-static void
-initialise_wifi(void)
-{
-    tcpip_adapter_init();
-    wifi_event_group = xEventGroupCreate();
-    ESP_ERROR_CHECK( esp_event_loop_init(event_handler, NULL) );
-    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK( esp_wifi_init(&cfg) );
-    ESP_ERROR_CHECK( esp_wifi_set_storage(WIFI_STORAGE_RAM) );
-    wifi_config_t wifi_config = {
-        .sta = {
-            .ssid = WIFI_SSID,
-            .password = WIFI_PASS,
-        },
-    };
-    ESP_LOGI(TAG, "Setting WiFi configuration SSID %s...", wifi_config.sta.ssid);
-    ESP_ERROR_CHECK( esp_wifi_set_mode(WIFI_MODE_STA) );
-    ESP_ERROR_CHECK( esp_wifi_set_config(ESP_IF_WIFI_STA, &wifi_config) );
-    ESP_ERROR_CHECK( esp_wifi_start() );
-}
-
-/*
- *
- */
-static esp_err_t
-event_handler(void *ctx, system_event_t *event)
-{
-    switch(event->event_id) {
-    case SYSTEM_EVENT_STA_START:
-        esp_wifi_connect();
-        break;
-    case SYSTEM_EVENT_STA_GOT_IP:
-        xEventGroupSetBits(wifi_event_group, CONNECTED_BIT);
-        break;
-    case SYSTEM_EVENT_STA_DISCONNECTED:
-        /* This is a workaround as ESP32 WiFi libs don't currently
-           auto-reassociate. */
-        esp_wifi_connect();
-        xEventGroupClearBits(wifi_event_group, CONNECTED_BIT);
-        break;
-    default:
-        break;
-    }
-    return ESP_OK;
-}
-
-
 /**
  * @brief i2c master initialization
  */
-static esp_err_t
-i2c_master_init()
+static esp_err_t i2c_master_init()
 {
-    int i2c_master_port = I2C_NUM_1;
+    int i2c_master_port = I2C_NUM_0;
     i2c_config_t conf;
 
     conf.mode = I2C_MODE_MASTER;
@@ -240,8 +291,7 @@ i2c_master_init()
 /*
  *
  */
-int
-si5351_write_xfer(uint8_t reg, uint8_t *data, int count)
+int si5351_write_xfer(uint8_t reg, uint8_t *data, int count)
 {
     int ret;
     i2c_cmd_handle_t cmd = i2c_cmd_link_create();
@@ -252,94 +302,87 @@ si5351_write_xfer(uint8_t reg, uint8_t *data, int count)
     i2c_master_write(cmd, data, count, true);
     i2c_master_stop(cmd);
 
-    ret = i2c_master_cmd_begin(I2C_NUM_1, cmd, 1000 / portTICK_RATE_MS);
+    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_PERIOD_MS);
     i2c_cmd_link_delete(cmd);
     return (ret);
 }
 
-int
-si5351_read_xfer(uint8_t reg, uint8_t *data, int count)
+int si5351_read_xfer(uint8_t reg, uint8_t *data, int count)
 {
     int ret;
     i2c_cmd_handle_t cmd = i2c_cmd_link_create();
 
     i2c_master_start(cmd);
     i2c_master_write_byte(cmd,
-      (SI5351_BUS_BASE_ADDR << 1) | I2C_MASTER_WRITE, true);
+                          (SI5351_BUS_BASE_ADDR << 1) | I2C_MASTER_WRITE, true);
     i2c_master_write_byte(cmd, reg, 1);
     i2c_master_stop(cmd);
 
-    ret = i2c_master_cmd_begin(I2C_NUM_1, cmd, 1000 / portTICK_PERIOD_MS);
+    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_PERIOD_MS);
     i2c_cmd_link_delete(cmd);
-    if (ret != ESP_OK) {
-	return (ret);
+    if (ret != ESP_OK)
+    {
+        return (ret);
     }
 
     cmd = i2c_cmd_link_create();
     i2c_master_start(cmd);
     i2c_master_write_byte(cmd,
-      (SI5351_BUS_BASE_ADDR << 1) | I2C_MASTER_READ, true);
+                          (SI5351_BUS_BASE_ADDR << 1) | I2C_MASTER_READ, true);
     i2c_master_read(cmd, data, count, 2);
     i2c_master_stop(cmd);
 
-    ret = i2c_master_cmd_begin(I2C_NUM_1, cmd, 1000 / portTICK_PERIOD_MS);
+    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_PERIOD_MS);
     i2c_cmd_link_delete(cmd);
     return (ret);
 }
 
-void
-si5351_write_byte(uint8_t reg, uint8_t val)
+void si5351_write_byte(uint8_t reg, uint8_t val)
 {
-	si5351_write_xfer(reg, &val, 1);
+    si5351_write_xfer(reg, &val, 1);
 }
 
-uint8_t
-si5351_read_byte(uint8_t reg)
+uint8_t si5351_read_byte(uint8_t reg)
 {
-	uint8_t data = 0;
+    uint8_t data = 0;
 
-	(void) si5351_read_xfer(reg, &data, 1);
-	return (data);
+    (void)si5351_read_xfer(reg, &data, 1);
+    return (data);
 }
 
-void
-si5351_start(enum si5351_clock clk, int64_t freq)
+void si5351_start(enum si5351_clock clk, int64_t freq)
 {
 
-	(void) si5351_set_freq(freq, clk);
-	si5351_output_enable(clk, 0);
-	si5351_drive_strength(clk, SI5351_DRIVE_8MA);
+    (void)si5351_set_freq(freq, clk);
+    si5351_output_enable(clk, 0);
+    si5351_drive_strength(clk, SI5351_DRIVE_8MA);
 }
 
 /*
  *
  */
 static uint64_t txFreq = (14095600 + 1500 - 50) * 100;
-//static uint64_t txFreq = (10138700 + 1500 - 4) * 100;
-//static uint64_t txFreq = (7038600 + 1500 - 4) * 100;
+// static uint64_t txFreq = (10138700 + 1500 - 4) * 100;
+// static uint64_t txFreq = (7038600 + 1500 - 4) * 100;
 static const uint64_t txStep = (uint64_t)((12000 * 100) / 8192);
 
 static uint8_t syms[162];
 static esp_timer_handle_t periodic_timer;
 static TaskHandle_t wsprTaskHandle;
 
-
-static void
-periodic_timer_callback(void* arg)
+static void periodic_timer_callback(void *arg)
 {
 
     /* kick the transmitter task */
     xTaskNotifyGive(wsprTaskHandle);
 }
 
-static void
-wsprTransmitter(void *arg)
+static void wsprTransmitter(void *arg)
 {
     const esp_timer_create_args_t periodic_timer_args = {
         .callback = &periodic_timer_callback,
         /* name is optional, but may help identify the timer when debugging */
-        .name = "baud"
-    };
+        .name = "baud"};
     int txIndex;
     time_t now;
     struct tm timeinfo;
@@ -353,16 +396,18 @@ wsprTransmitter(void *arg)
     si5351_init(SI5351_CRYSTAL_LOAD_10PF, CONFIG_XTAL_FREQ, 175310);
     si5351_start(SI5351_CLK0, txFreq);
 
-    (void) get_wspr_channel_symbols("<SA0LEF> JO99bn 10", syms);
+    (void)get_wspr_channel_symbols("<SA0LEF> JO99bn 10", syms);
 
     /* send frame */
-    while (true) {
+    while (true)
+    {
         txIndex = 0;
 
         /*
          * XXX: do limited duty-cycle here
          */
-        do {
+        do
+        {
             taskYIELD();
             time(&now);
             gmtime_r(&now, &timeinfo);
@@ -378,10 +423,11 @@ wsprTransmitter(void *arg)
 
         /*  start baud timer */
         ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer,
-          (1000000ULL * 8192) / 12000 ));
+                                                 (1000000ULL * 8192) / 12000));
 
         /* bang out the rest of the frame under timer control */
-        while (txIndex < 162) {
+        while (txIndex < 162)
+        {
             /* wait for a baud clock */
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
@@ -404,16 +450,31 @@ void app_main(void)
     time_t now;
     struct tm timeinfo;
 
+    nvstorageinit();
+    if (ESP_OK != LoadNV(&nvdata))
+    {
+        ESP_LOGE(TAG, "NV not initialized? Set defaults...");
+        SetDefalutsNV(&nvdata);
+        SaveNV(&nvdata);
+    }
+    else if (!CheckNV(&nvdata))
+    {
+        ESP_LOGE(TAG, "NV CRC error. Set defaults...");
+        SetDefalutsNV(&nvdata);
+        SaveNV(&nvdata);
+    }
+
     /* get the current time */
     time(&now);
     gmtime_r(&now, &timeinfo);
-    
+
     // Is time set? If not, tm_year will be (1970 - 1900).
-    if (timeinfo.tm_year < (2016 - 1900)) {
+    if (timeinfo.tm_year < (2016 - 1900))
+    {
         obtain_time();
     }
 
-    //start WSPR transmitter task
-    // XXX: check priority, use proper define
+    // start WSPR transmitter task
+    //  XXX: check priority, use proper define
     xTaskCreate(wsprTransmitter, "WSPR", 2048, NULL, 10, &wsprTaskHandle);
 }

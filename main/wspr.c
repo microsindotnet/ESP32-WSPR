@@ -135,13 +135,12 @@ _tmp ^= _tmp >> 16;\
  * Storing only one symbol per byte uses more space, but it is faster
  * and easier than trying to pack them more compactly.
  */
-static int
-encode(
+static int encode(
 	   uint8_t *symbols,	// Output buffer, 2*nbytes*8
 	   uint8_t *data,		// Input buffer, nbytes
 	   size_t nbytes)		// Number of bytes in data
 {
-  ulong encstate;
+  unsigned long encstate;
   int sym;
   int i;
 
@@ -499,6 +498,8 @@ nhash( const void *key, size_t length, uint32_t initval)
       k += 12;
     }
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wimplicit-fallthrough"
     /*-------------------------------- last block: affect all 32 bits of (c) */
     switch(length)                   /* all the case statements fall through */
     {
@@ -518,6 +519,7 @@ nhash( const void *key, size_t length, uint32_t initval)
     case 0 : return c;
     }
   }
+#pragma GCC diagnostic pop
 
   final(a,b,c);
   c=(32767&c);
@@ -605,8 +607,7 @@ unsigned int pack_call(char const *callsign)
     return n;
 }
 
-static void
-pack_prefix(char *callsign, int32_t *n, int32_t *m, int32_t *nadd )
+static void pack_prefix(char *callsign, int32_t *n, int32_t *m, int32_t *nadd )
 {
     size_t i;
     char call6[7];
@@ -774,7 +775,7 @@ get_wspr_channel_symbols(char* rawmessage, uint8_t* symbols)
         if( power < 0 ) power=0;
         if( power > 60 ) power=60;
         power=power+nu[power%10];
-        int n1, ng, nadd;
+        int32_t n1, ng, nadd;
         pack_prefix(callsign, &n1, &ng, &nadd);
         ntype=power + 1 + nadd;
         m=128*ng+ntype+64;
