@@ -8,7 +8,6 @@
  */
 
 /*
-
 Copyright (c) 2018 Dana H. Myers, K6JQ
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -28,9 +27,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
- */
-
+*/
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -72,10 +69,15 @@ SOFTWARE.
 #include "sdkconfig.h"
 
 #include "nvsapp.h"
+#include "pins.h"
+#include "vars.h"
+#include "OneButton.h"
+#include "debug.h"
 
 static void periodic_timer_callback(void *arg);
 
 static const char *TAG = "main";
+static QueueHandle_t evtq = NULL; // очередь событий приложения
 
 /**
  * Pin assignment:
@@ -139,6 +141,25 @@ static void initialize_sntp(void);
 /* FreeRTOS event group to signal when we are connected*/
 static EventGroupHandle_t s_wifi_event_group;
 static int s_retry_num = 0;
+
+void config_pins_output (void)
+{
+    //zero-initialize the config structure.
+    gpio_config_t io_conf = {};
+    //disable interrupt
+    io_conf.intr_type = GPIO_INTR_DISABLE;
+    //set as output mode
+    io_conf.mode = GPIO_MODE_OUTPUT;
+    //bit mask of the pins that you want to set,e.g.GPIO18/19
+    io_conf.pin_bit_mask = (1ULL<<LED_PIN);
+    //disable pull-down mode
+    io_conf.pull_down_en = 0;
+    //disable pull-up mode
+    io_conf.pull_up_en = 0;
+    //configure GPIO with the given settings
+    gpio_config(&io_conf);
+    LED(0);
+}
 
 static void event_handler(void* arg, esp_event_base_t event_base,
                                 int32_t event_id, void* event_data)
@@ -414,7 +435,7 @@ static void wsprTransmitter(void *arg)
         } while ((timeinfo.tm_sec != 0) || ((timeinfo.tm_min % 2) != 0));
         printf("start: %d:%d\n", timeinfo.tm_min, timeinfo.tm_sec);
 
-        /* delat 1 second into the frame */
+        /* delay 1 second into the frame */
         vTaskDelay(1000 / portTICK_PERIOD_MS);
 
         /* start first baud */
@@ -445,10 +466,60 @@ static void wsprTransmitter(void *arg)
      */
 }
 
+static void BtnClick (void)
+{
+    TEvent evt;
+    evt.id = EVT_BUTTON_CLICK;
+    xQueueSend(evtq, &evt, 0);
+}
+
+static void BtnDblClick (void)
+{
+    TEvent evt;
+    evt.id = EVT_BUTTON_DOUBLE_CLICK;
+    xQueueSend(evtq, &evt, 0);
+}
+
+static void test_write (void)
+{
+    nvs_handle_t nvsh;
+    static int cnt = 0;
+
+    sprintf(nvdata.wifipass, "%d", cnt++);
+    ESP_ERROR_CHECK(nvs_open("storage", NVS_READWRITE, &nvsh));
+    ESP_ERROR_CHECK(nvs_set_str(nvsh, "pass", nvdata.wifipass));
+    ESP_ERROR_CHECK(nvs_commit(nvsh));
+    nvs_close(nvsh);
+}
+
+static void test_read (void)
+{
+    nvs_handle_t nvsh;
+    size_t length;
+
+    memset(nvdata.wifipass, '1', sizeof(nvdata.wifipass));
+    nvdata.wifipass[63] = 0;
+    ESP_ERROR_CHECK(nvs_open("storage", NVS_READWRITE, &nvsh));
+    length = sizeof(nvdata.wifissid);
+    ESP_ERROR_CHECK(nvs_get_str(nvsh, "ssid", nvdata.wifissid, &length));
+    length = sizeof(nvdata.wifipass);
+    ESP_ERROR_CHECK(nvs_get_str(nvsh, "pass", nvdata.wifipass, &length));
+    nvs_close(nvsh);
+    printf("nvdata.wifissid: %s\n", nvdata.wifissid);
+    printf("nvdata.wifipass: %s\n", nvdata.wifipass);
+}
+
 void app_main(void)
 {
     time_t now;
     struct tm timeinfo;
+
+    evtq = xQueueCreate(16, sizeof(TEvent));
+    ESP_ERROR_CHECK(evtq ? ESP_OK : ESP_ERR_NO_MEM);
+    config_pins_output();
+    OBInit(BOOT_PIN);
+    OBAttachClick(BOOT_PIN, BtnClick);
+    OBAttachDoubleClick(BOOT_PIN, BtnDblClick);
 
     nvstorageinit();
     if (ESP_OK != LoadNV(&nvdata))
@@ -471,10 +542,29 @@ void app_main(void)
     // Is time set? If not, tm_year will be (1970 - 1900).
     if (timeinfo.tm_year < (2016 - 1900))
     {
-        obtain_time();
+        //obtain_time();
     }
 
     // start WSPR transmitter task
     //  XXX: check priority, use proper define
-    xTaskCreate(wsprTransmitter, "WSPR", 2048, NULL, 10, &wsprTaskHandle);
+    //xTaskCreate(wsprTransmitter, "WSPR", 2048, NULL, 10, &wsprTaskHandle);
+
+    while(1)
+    {
+        LED_INV();
+        TEvent appevt;
+        if (pdFALSE == xQueueReceive(evtq, &appevt, 100 / portTICK_PERIOD_MS))
+            continue;
+        switch(appevt.id)
+        {
+        case EVT_BUTTON_CLICK:
+ESP_LOGW("", "EVT_BUTT_CLICK");
+            break;
+        case EVT_BUTTON_DOUBLE_CLICK:
+ESP_LOGW("", "EVT_BUTT_DOUBLE_CLICK");
+            break;
+        default:
+            ESP_LOGW(__FUNCTION__, "? evt %u", appevt.id);
+        }
+    }
 }

@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include "esp_err.h"
 #include "radiochannels.h"
+#include "settings.h"
 
 #define CRC_SEED 0xDEADBEEF
 
@@ -33,8 +34,8 @@ typedef struct
     uint32_t sleepsec;
     int16_t BFOtx[CHANNEL_MAX];     // offset TX in Hz
     uint8_t SSBUSB;         // LSB_MODE = 1 или USB_MODE = 2
-    char wifissid[32];
-    char wifipass[64];
+    char wifissid[WIFI_MAXLENGTH_SSID];
+    char wifipass[WIFI_MAXLENGTH_PASS];
     uint32_t CRC32;
 }TNVsettings;
 
@@ -45,6 +46,7 @@ esp_err_t LoadNV (TNVsettings *pnvs);
 bool CheckNV (TNVsettings *pnvs);
 void SetDefalutsNV (TNVsettings *pnvs);
 void SaveNV (TNVsettings *pnvs);
+void ShowNV (TNVsettings *pnvs);
 void nvstorageinit (void);
 TNVparam *nv_find_param(char *pname);
 void nv_show_param_names(void);

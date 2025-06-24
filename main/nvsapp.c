@@ -19,7 +19,6 @@ typedef union
 }d32;
 
 static const char *TAG = "nvsapp";
-static nvs_handle_t my_nvs_handle;
 static char paramstr[16];
 
 const TNVsettings nvdefault =
@@ -484,24 +483,23 @@ static char *genBFOname (int i)
     return result;
 }
 
-static esp_err_t saveBFOtx (int16_t *bfotable)
+static esp_err_t saveBFOtx (nvs_handle_t nvsh, int16_t *bfotable)
 {
     esp_err_t err = ESP_OK;
     for (int i=0; i<CHANNEL_MAX; i++)
     {
-        err = nvs_set_i16(my_nvs_handle, genBFOname(i), bfotable[i]);
+        err = nvs_set_i16(nvsh, genBFOname(i), bfotable[i]);
         if (ESP_OK != err) break;
     }
     return err;
 }
 
-static esp_err_t loadBFOtx (int16_t *bfotable)
+static esp_err_t loadBFOtx (nvs_handle_t nvsh, int16_t *bfotable)
 {
-//printf("loadBFOtx\n");
     esp_err_t err = ESP_OK;
     for (int i=0; i<CHANNEL_MAX; i++)
     {
-        err = nvs_get_i16(my_nvs_handle, genBFOname(i), bfotable+i);
+        err = nvs_get_i16(nvsh, genBFOname(i), bfotable+i);
         if (ESP_OK != err) break;
     }
     return err;
@@ -510,6 +508,7 @@ static esp_err_t loadBFOtx (int16_t *bfotable)
 esp_err_t LoadNV (TNVsettings *pnvs)
 {
     esp_err_t err;
+    nvs_handle_t my_nvs_handle;
     memset(pnvs, 0, sizeof(TNVsettings));
     do
     {
@@ -543,13 +542,14 @@ esp_err_t LoadNV (TNVsettings *pnvs)
         if (ESP_OK != err) break;
         err = nvs_get_u32(my_nvs_handle, "sleepsec", &pnvs->sleepsec);
         if (ESP_OK != err) break;;
-        err = loadBFOtx(pnvs->BFOtx);
+        err = loadBFOtx(my_nvs_handle, pnvs->BFOtx);
         if (ESP_OK != err) break;
         err = nvs_get_u8(my_nvs_handle, "SSBUSB", &pnvs->SSBUSB);
         if (ESP_OK != err) break;
-        size_t length;
+        size_t length = WIFI_MAXLENGTH_SSID;
         err = nvs_get_str(my_nvs_handle, "wifissid", pnvs->wifissid, &length);
         if (ESP_OK != err) break;
+        length = WIFI_MAXLENGTH_PASS;
         err = nvs_get_str(my_nvs_handle, "wifipass", pnvs->wifipass, &length);
         if (ESP_OK != err) break;
         err = nvs_get_u32(my_nvs_handle, "CRC32", &pnvs->CRC32);
@@ -571,6 +571,7 @@ void SetDefalutsNV (TNVsettings *pnvs)
 
 void SaveNV (TNVsettings *pnvs)
 {
+    nvs_handle_t my_nvs_handle;
     TNVsettings tempnvs;
     LoadNV(&tempnvs);
 
@@ -617,7 +618,7 @@ void SaveNV (TNVsettings *pnvs)
         if (ESP_OK != err) break;
         err = nvs_set_u32(my_nvs_handle, "sleepsec",     pnvs->sleepsec);
         if (ESP_OK != err) break;
-        err = saveBFOtx(pnvs->BFOtx);
+        err = saveBFOtx(my_nvs_handle, pnvs->BFOtx);
         if (ESP_OK != err) break;
         err = nvs_set_u8(my_nvs_handle,  "SSBUSB",       pnvs->SSBUSB);
         if (ESP_OK != err) break;
@@ -638,6 +639,33 @@ void SaveNV (TNVsettings *pnvs)
     nvs_close(my_nvs_handle);
 }
 
+void ShowNV(TNVsettings *pnvs)
+{
+    printf("crc_seed     %08lX\n",  pnvs->crc_seed);
+    printf("save_counter %lu\n",    pnvs->save_counter);
+    printf("debug        %u\n",     pnvs->debug);
+    printf("channel      %u\n",     pnvs->channel);
+    printf("GPSused      %u\n",     pnvs->GPSused);
+    printf("xtalfreq     %lu\n",    pnvs->xtalfreq);
+    printf("fK           %0.9lf\n", pnvs->fK);
+    printf("vref         %f\n",     pnvs->vref);
+    printf("timezone     %u\n",     pnvs->timezone);
+    printf("sleepsec     %lu\n",    pnvs->sleepsec);
+    printf("BFOtx:");
+    for(int i=0; i<CHANNEL_MAX; i++)
+        printf(" %u", pnvs->BFOtx[i]);
+    printf("\n");
+    printf("SSB:         ");
+    if (pnvs->SSBUSB == 1)
+        printf("LSB");
+    else
+        printf("USB");
+    printf("\n");
+    printf("wifissid     %s\n",     pnvs->wifissid);
+    printf("wifipass     %s\n",     pnvs->wifipass);
+    printf("CRC32        %08lX\n",  pnvs->CRC32);
+}
+
 void nvstorageinit (void)
 {
     // Initialize NVS
@@ -648,6 +676,10 @@ void nvstorageinit (void)
         ESP_LOGW(TAG, "nvs_flash_erase...");
         ESP_ERROR_CHECK(nvs_flash_erase());
         err = nvs_flash_init();
+    }
+    else
+    {
+        ESP_LOGI(TAG, "nvs_flash_init OK");
     }
     ESP_ERROR_CHECK( err );
 }
