@@ -22,9 +22,12 @@
  * 
  */
 
-#ifndef WSPR_H_
-#define WSPR_H_
+#pragma once
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h"
+#include "freertos/event_groups.h"
+
+extern TaskHandle_t wsprTaskHandle;
 
 int get_wspr_channel_symbols(char *, uint8_t *);
-
-#endif /* WSPR_H_ */

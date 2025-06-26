@@ -68,6 +68,78 @@ int32_t ref_correction[2];
 static uint8_t clkin_div;
 static bool clk_first_set[8];
 
+#if 0
+/*
+ *
+ */
+int si5351_write_xfer(uint8_t reg, uint8_t *data, int count)
+{
+    int ret;
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, SI5351_BUS_BASE_ADDR << 1, true);
+    i2c_master_write_byte(cmd, reg, true);
+    i2c_master_write(cmd, data, count, true);
+    i2c_master_stop(cmd);
+
+    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+    return (ret);
+}
+
+int si5351_read_xfer(uint8_t reg, uint8_t *data, int count)
+{
+    int ret;
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd,
+                          (SI5351_BUS_BASE_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_write_byte(cmd, reg, 1);
+    i2c_master_stop(cmd);
+
+    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+    if (ret != ESP_OK)
+    {
+        return (ret);
+    }
+
+    cmd = i2c_cmd_link_create();
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd,
+                          (SI5351_BUS_BASE_ADDR << 1) | I2C_MASTER_READ, true);
+    i2c_master_read(cmd, data, count, 2);
+    i2c_master_stop(cmd);
+
+    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+    return (ret);
+}
+#endif
+
+void si5351_write_byte(uint8_t reg, uint8_t val)
+{
+    si5351_write_xfer(reg, &val, 1);
+}
+
+uint8_t si5351_read_byte(uint8_t reg)
+{
+    uint8_t data = 0;
+
+    (void)si5351_read_xfer(reg, &data, 1);
+    return (data);
+}
+
+void si5351_start(enum si5351_clock clk, int64_t freq)
+{
+
+    (void)si5351_set_freq(freq, clk);
+    si5351_output_enable(clk, 0);
+    si5351_drive_strength(clk, SI5351_DRIVE_8MA);
+}
+
 /*
  * init(uint8_t xtal_load_c, uint32_t ref_osc_freq, int32_t corr)
  *

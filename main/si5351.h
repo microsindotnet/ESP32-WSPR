@@ -25,9 +25,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-
-#ifndef SI5351_H_
-#define SI5351_H_
+#pragma once
 
 //#include "Arduino.h"
 //#include "Wire.h"
@@ -319,9 +317,8 @@ uint8_t si5351_read(uint8_t);
 private:
 #endif
 
+void si5351_start(enum si5351_clock clk, int64_t freq);
 int si5351_write_xfer(uint8_t, uint8_t *, int);
 int si5351_read_xfer(uint8_t, uint8_t *, int);
 void si5351_write_byte(uint8_t, uint8_t);
 uint8_t si5351_read_byte(uint8_t);
-
-#endif /* SI5351_H_ */

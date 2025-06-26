@@ -4,6 +4,11 @@
 #include <math.h>
 #include <string.h>
 #include <ctype.h>
+#include <time.h>
+
+#include "esp_timer.h"
+#include "wspr.h"
+#include "si5351.h"
 
 /*
  * Copyright (C) 2018 Dana H. Myers, K6JQ
@@ -38,7 +43,23 @@
  * from tab.c
  */
 
-/*
+static uint64_t txFreq = (14095600 + 1500 - 50) * 100;
+// static uint64_t txFreq = (10138700 + 1500 - 4) * 100;
+// static uint64_t txFreq = (7038600 + 1500 - 4) * 100;
+static const uint64_t txStep = (uint64_t)((12000 * 100) / 8192);
+
+static uint8_t syms[162];
+static esp_timer_handle_t periodic_timer;
+TaskHandle_t wsprTaskHandle;
+
+static void periodic_timer_callback(void *arg)
+{
+
+    /* kick the transmitter task */
+    xTaskNotifyGive(wsprTaskHandle);
+}
+
+ /*
  This file is part of wsprd.
  
  File name: tab.c
@@ -671,8 +692,7 @@ static void pack_prefix(char *callsign, int32_t *n, int32_t *m, int32_t *nadd )
     }
 }
 
-static void
-interleave(uint8_t *sym)
+static void interleave(uint8_t *sym)
 {
     /* XXX: */
     uint8_t tmp[162];
@@ -691,8 +711,7 @@ interleave(uint8_t *sym)
     memcpy(sym, tmp, sizeof(tmp));
 }
 
-int
-get_wspr_channel_symbols(char* rawmessage, uint8_t* symbols)
+int get_wspr_channel_symbols(char* rawmessage, uint8_t* symbols)
 {
     int m=0, ntype=0;
     long unsigned int n=0;
@@ -838,3 +857,71 @@ sendFrame(SNDFILE *f2, char *msg)
     //sendFrame(f2, "WA6ZGB CM88 20");
 }
 #endif
+
+static void wsprTransmitter(void *arg)
+{
+    const esp_timer_create_args_t periodic_timer_args = {
+        .callback = &periodic_timer_callback,
+        /* name is optional, but may help identify the timer when debugging */
+        .name = "baud"};
+    int txIndex;
+    time_t now;
+    struct tm timeinfo;
+
+    ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
+    /* The timer has been created but is not running yet */
+
+    /* init I2C port 0 */
+    //i2c_master_init();
+
+    si5351_init(SI5351_CRYSTAL_LOAD_10PF, CONFIG_XTAL_FREQ, 175310);
+    si5351_start(SI5351_CLK0, txFreq);
+
+    (void)get_wspr_channel_symbols("<SA0LEF> JO99bn 10", syms);
+
+    /* send frame */
+    while (true)
+    {
+        txIndex = 0;
+
+        /*
+         * XXX: do limited duty-cycle here
+         */
+        do
+        {
+            taskYIELD();
+            time(&now);
+            gmtime_r(&now, &timeinfo);
+        } while ((timeinfo.tm_sec != 0) || ((timeinfo.tm_min % 2) != 0));
+        printf("start: %d:%d\n", timeinfo.tm_min, timeinfo.tm_sec);
+
+        /* delay 1 second into the frame */
+        vTaskDelay(1000 / portTICK_PERIOD_MS);
+
+        /* start first baud */
+        si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
+        si5351_output_enable(SI5351_CLK0, 1);
+
+        /*  start baud timer */
+        ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer,
+                                                 (1000000ULL * 8192) / 12000));
+
+        /* bang out the rest of the frame under timer control */
+        while (txIndex < 162)
+        {
+            /* wait for a baud clock */
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
+        }
+
+        /* turn off the TX */
+        si5351_output_enable(SI5351_CLK0, 0);
+
+        /* stop the baud timer */
+        ESP_ERROR_CHECK(esp_timer_stop(periodic_timer));
+    }
+
+    /*
+     * we never get here
+     */
+}

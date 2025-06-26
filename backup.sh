@@ -11,6 +11,7 @@ fi
 
 cd ..
 
+echo $PROJECTFOLDER'/build/*' > ./$PROJECTFOLDER/excludezip.txt
 zip -r $ARCHIVE $PROJECTFOLDER -x@./$PROJECTFOLDER/excludezip.txt
 
 #zip -r $ARCHIVE $PROJECTFOLDER -x "**/app-spotter/binaries/*"
