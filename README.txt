@@ -45,38 +45,6 @@ abort() was called at PC 0x4201933f on core 0
 
 Добавил консоль (cmd_console.c), работает. Проверил получение времени через wifi, добавил команду получения времени tget. Работает, но без переподключения к Wi-Fi, это пока не отладил. Разнес код по модулям i2capp.c, wifiapp.c, добавил модуль sleep.c (уход в сон пока не проверил). Что дальше: проверить работу Si5351 (WSPR). Добавить работу с RTC DS3231M.
 
---- Stack dump detected
-Core  0 register dump:
-MEPC    : 0x403807de  RA      : 0x403857b4  SP      : 0x3fcde220  GP      : 0x3fc8ec00  
---- 0x403807de: panic_abort at /home/asinutkin/esp/v5.4.1/esp-idf/components/esp_system/panic.c:468
---- 0x403857b4: __ubsan_include at /home/asinutkin/esp/v5.4.1/esp-idf/components/esp_system/ubsan.c:311
+Нашел компонент https://components.espressif.com/components/jschwefel/esp-idf-ds3231/versions/1.0.3.
 
-TP      : 0x00000000  T0      : 0x37363534  T1      : 0x7271706f  T2      : 0x33323130  
-S0/FP   : 0x00000004  S1      : 0x3fcde284  A0      : 0x3fcde24c  A1      : 0x3fcde282  
-A2      : 0x00000000  A3      : 0x3fcde279  A4      : 0x00000001  A5      : 0x3fc91000  
-A6      : 0x7a797877  A7      : 0x76757473  S2      : 0x42000000  S3      : 0x403802dc  
---- 0x403802dc: call_start_cpu0 at /home/asinutkin/esp/v5.4.1/esp-idf/components/esp_system/port/cpu_start.c:387
-
-S4      : 0x3fcde42c  S5      : 0x3c800000  S6      : 0x3c030000  S7      : 0xffff0000  
-S8      : 0x00020020  S9      : 0x00010020  S10     : 0x00000006  S11     : 0x3fcde3c4  
-T3      : 0x6e6d6c6b  T4      : 0x6a696867  T5      : 0x66656463  T6      : 0x62613938  
-MSTATUS : 0x00001881  MTVEC   : 0x40380001  MCAUSE  : 0x00000002  MTVAL   : 0x00000000  
---- 0x40380001: _vector_table at /home/asinutkin/esp/v5.4.1/esp-idf/components/riscv/vectors_intc.S:54
-
-MHARTID : 0x00000000  
-
-.
---- Backtrace:
-
-
-panic_abort (details=details@entry=0x3fcde24c "abort() was called at PC 0x4201933f on core 0") at /home/asinutkin/esp/v5.4.1/esp-idf/components/esp_system/panic.c:468
-468	    asm("unimp");   // should be an invalid operation on RISC-V targets
-#0  panic_abort (details=details@entry=0x3fcde24c "abort() was called at PC 0x4201933f on core 0") at /home/asinutkin/esp/v5.4.1/esp-idf/components/esp_system/panic.c:468
-#1  0x403857b4 in esp_system_abort (details=details@entry=0x3fcde24c "abort() was called at PC 0x4201933f on core 0") at /home/asinutkin/esp/v5.4.1/esp-idf/components/esp_system/port/esp_system_chip.c:87
-#2  0x4038cbd6 in abort () at /home/asinutkin/esp/v5.4.1/esp-idf/components/newlib/abort.c:38
-#3  0x42019342 in check_i2c_driver_conflict () at /home/asinutkin/esp/v5.4.1/esp-idf/components/driver/i2c/i2c.c:1723
-#4  0x4200152c in do_global_ctors () at /home/asinutkin/esp/v5.4.1/esp-idf/components/esp_system/startup.c:104
-#5  0x420015e2 in start_cpu0_default () at /home/asinutkin/esp/v5.4.1/esp-idf/components/esp_system/startup.c:206
-#6  0x40380454 in call_start_cpu0 () at /home/asinutkin/esp/v5.4.1/esp-idf/components/esp_system/port/cpu_start.c:849
-
-
+Спаял схему для подключения DS3231M.

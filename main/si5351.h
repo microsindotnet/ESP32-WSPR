@@ -299,8 +299,8 @@ void si5351_set_vcxo(uint64_t, uint8_t);
 void si5351_set_ref_freq(uint32_t, enum si5351_pll_input);
 
 uint8_t si5351_write_bulk(uint8_t, uint8_t, uint8_t *);
-uint8_t si5351_write(uint8_t, uint8_t);
-uint8_t si5351_read(uint8_t);
+//uint8_t si5351_write(uint8_t, uint8_t);
+//uint8_t si5351_read(uint8_t);
 
 #if 0
 	struct Si5351Status dev_status = {.SYS_INIT = 0, .LOL_B = 0, .LOL_A = 0,
@@ -318,7 +318,7 @@ private:
 #endif
 
 void si5351_start(enum si5351_clock clk, int64_t freq);
-int si5351_write_xfer(uint8_t, uint8_t *, int);
-int si5351_read_xfer(uint8_t, uint8_t *, int);
-void si5351_write_byte(uint8_t, uint8_t);
-uint8_t si5351_read_byte(uint8_t);
+//int si5351_write_xfer(uint8_t, uint8_t *, int);
+//int si5351_read_xfer(uint8_t, uint8_t *, int);
+//void si5351_write_byte(uint8_t, uint8_t);
+//uint8_t si5351_read_byte(uint8_t);

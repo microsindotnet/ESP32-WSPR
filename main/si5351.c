@@ -28,6 +28,7 @@
 #include <stdbool.h>
 
 #include "si5351.h"
+#include "i2capp.h"
 
 static uint64_t si5351_pll_calc(enum si5351_pll, uint64_t,
   struct Si5351RegSet *, int32_t, uint8_t);
@@ -119,18 +120,18 @@ int si5351_read_xfer(uint8_t reg, uint8_t *data, int count)
 }
 #endif
 
-void si5351_write_byte(uint8_t reg, uint8_t val)
-{
-    si5351_write_xfer(reg, &val, 1);
-}
+//void si5351_write_byte(uint8_t reg, uint8_t val)
+//{
+//    //si5351_write_xfer(reg, &val, 1);
+//}
 
-uint8_t si5351_read_byte(uint8_t reg)
-{
-    uint8_t data = 0;
-
-    (void)si5351_read_xfer(reg, &data, 1);
-    return (data);
-}
+//static uint8_t si5351_read_byte(uint8_t reg)
+//{
+//    uint8_t data = 0;
+//
+//    //(void)si5351_read_xfer(reg, &data, 1);
+//    return (data);
+//}
 
 void si5351_start(enum si5351_clock clk, int64_t freq)
 {
@@ -138,6 +139,18 @@ void si5351_start(enum si5351_clock clk, int64_t freq)
     (void)si5351_set_freq(freq, clk);
     si5351_output_enable(clk, 0);
     si5351_drive_strength(clk, SI5351_DRIVE_8MA);
+}
+
+static uint8_t si5351_read(uint8_t addr)
+{
+	//return (si5351_read_byte(addr));
+	return i2cRecvRegister(addr);
+}
+
+static void si5351_write(uint8_t addr, uint8_t data)
+{
+	//si5351_write_byte(addr, data);
+	i2cSendRegister(addr, data);
 }
 
 /*
@@ -1398,18 +1411,8 @@ void si5351_set_ref_freq(uint32_t ref_freq, enum si5351_pll_input ref_osc)
 
 uint8_t si5351_write_bulk(uint8_t addr, uint8_t bytes, uint8_t *data)
 {
-	return (si5351_write_xfer(addr, data, bytes));
-}
-
-uint8_t si5351_write(uint8_t addr, uint8_t data)
-{
-	si5351_write_byte(addr, data);
-	return (0);
-}
-
-uint8_t si5351_read(uint8_t addr)
-{
-	return (si5351_read_byte(addr));
+	//return (si5351_write_xfer(addr, data, bytes));
+	return 0;
 }
 
 /*********************/

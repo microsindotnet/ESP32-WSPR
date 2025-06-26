@@ -858,7 +858,7 @@ sendFrame(SNDFILE *f2, char *msg)
 }
 #endif
 
-static void wsprTransmitter(void *arg)
+void wsprTransmitter(void *arg)
 {
     const esp_timer_create_args_t periodic_timer_args = {
         .callback = &periodic_timer_callback,

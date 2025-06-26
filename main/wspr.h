@@ -31,3 +31,5 @@
 extern TaskHandle_t wsprTaskHandle;
 
 int get_wspr_channel_symbols(char *, uint8_t *);
+void wsprTransmitter(void *arg);
+
