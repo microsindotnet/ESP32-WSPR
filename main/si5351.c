@@ -26,7 +26,8 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-
+#include <string.h>
+#include "esp_log.h"
 #include "si5351.h"
 #include "i2capp.h"
 
@@ -68,6 +69,8 @@ int32_t ref_correction[2];
 
 static uint8_t clkin_div;
 static bool clk_first_set[8];
+
+static const char *TAG = "si5351";
 
 #if 0
 /*
@@ -854,8 +857,7 @@ void si5351_drive_strength(enum si5351_clock clk, enum si5351_drive drive)
  * correspond to the flag names for registers 0 and 1 in
  * the Si5351 datasheet.
  */
-void
-si5351_update_status(void)
+void si5351_update_status(void)
 {
 	si5351_update_sys_status(&dev_status);
 	si5351_update_int_status(&dev_int_status);
@@ -1409,18 +1411,15 @@ void si5351_set_ref_freq(uint32_t ref_freq, enum si5351_pll_input ref_osc)
 	//si5351_write(SI5351_PLL_INPUT_SOURCE, reg_val);
 }
 
-uint8_t si5351_write_bulk(uint8_t addr, uint8_t bytes, uint8_t *data)
-{
-	//return (si5351_write_xfer(addr, data, bytes));
-	return 0;
+void si5351_write_bulk(uint8_t addr, uint8_t bytes, uint8_t *data) {
+	i2cSendRegisterBlock(addr, data, bytes);
 }
 
 /*********************/
 /* Private functions */
 /*********************/
 
-static uint64_t
-si5351_pll_calc(enum si5351_pll pll, uint64_t freq,
+static uint64_t si5351_pll_calc(enum si5351_pll pll, uint64_t freq,
   struct Si5351RegSet *reg, int32_t correction, uint8_t vcxo)
 {
 	uint64_t ref_freq;
@@ -1507,8 +1506,7 @@ si5351_pll_calc(enum si5351_pll pll, uint64_t freq,
 	}
 }
 
-static uint64_t
-si5351_multisynth_calc(uint64_t freq, uint64_t pll_freq, struct Si5351RegSet *reg)
+static uint64_t si5351_multisynth_calc(uint64_t freq, uint64_t pll_freq, struct Si5351RegSet *reg)
 {
 	uint64_t lltmp;
 	uint32_t a, b, c, p1, p2, p3;
@@ -1606,8 +1604,7 @@ si5351_multisynth_calc(uint64_t freq, uint64_t pll_freq, struct Si5351RegSet *re
 	}
 }
 
-static uint64_t
-si5351_multisynth67_calc(uint64_t freq, uint64_t pll_freq,
+static uint64_t si5351_multisynth67_calc(uint64_t freq, uint64_t pll_freq,
   struct Si5351RegSet *reg)
 {
 	//uint8_t p1;
@@ -1697,8 +1694,7 @@ si5351_multisynth67_calc(uint64_t freq, uint64_t pll_freq,
 	}
 }
 
-static void
-si5351_update_sys_status(struct Si5351Status *status)
+static void si5351_update_sys_status(struct Si5351Status *status)
 {
   uint8_t reg_val = 0;
 
@@ -1712,8 +1708,7 @@ si5351_update_sys_status(struct Si5351Status *status)
   status->REVID = reg_val & 0x03;
 }
 
-static void
-si5351_update_int_status(struct Si5351IntStatus *int_status)
+static void si5351_update_int_status(struct Si5351IntStatus *int_status)
 {
   uint8_t reg_val = 0;
 
@@ -1726,8 +1721,7 @@ si5351_update_int_status(struct Si5351IntStatus *int_status)
   int_status->LOS_STKY = (reg_val >> 4) & 0x01;
 }
 
-static void
-si5351_ms_div(enum si5351_clock clk, uint8_t r_div, uint8_t div_by_4)
+static void si5351_ms_div(enum si5351_clock clk, uint8_t r_div, uint8_t div_by_4)
 {
 	uint8_t reg_val = 0;
     uint8_t reg_addr = 0;
@@ -1796,8 +1790,7 @@ si5351_ms_div(enum si5351_clock clk, uint8_t r_div, uint8_t div_by_4)
 	si5351_write(reg_addr, reg_val);
 }
 
-static uint8_t
-si5351_select_r_div(uint64_t *freq)
+static uint8_t si5351_select_r_div(uint64_t *freq)
 {
 	uint8_t r_div = SI5351_OUTPUT_CLK_DIV_1;
 
@@ -1841,8 +1834,7 @@ si5351_select_r_div(uint64_t *freq)
 	return r_div;
 }
 
-static uint8_t
-si5351_select_r_div_ms67(uint64_t *freq)
+static uint8_t si5351_select_r_div_ms67(uint64_t *freq)
 {
 	uint8_t r_div = SI5351_OUTPUT_CLK_DIV_1;
 

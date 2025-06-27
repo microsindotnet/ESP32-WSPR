@@ -75,6 +75,7 @@ SOFTWARE.
 #include "debug.h"
 #include "i2capp.h"
 #include "wspr.h"
+#include "task_priorities.h"
 
 static const char *TAG = "main";
 static QueueHandle_t evtq = NULL; // очередь событий приложения
@@ -200,13 +201,14 @@ void app_main(void)
 
     // start WSPR transmitter task
     //  XXX: check priority, use proper define
-    xTaskCreate(wsprTransmitter, "WSPR", 2048, NULL, 10, &wsprTaskHandle);
+    xTaskCreate(wsprTransmitter, "WSPR", 4096, NULL, PRIORITY_WSPR, &wsprTaskHandle);
 
     // start console REPL
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
     while(1)
     {
-        LED_INV();
+        if (!wspr_active)
+            LED_INV();
         TEvent appevt;
         if (pdFALSE == xQueueReceive(evtq, &appevt, 100 / portTICK_PERIOD_MS))
             continue;

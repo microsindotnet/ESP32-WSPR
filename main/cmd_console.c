@@ -25,6 +25,7 @@
 #include "i2capp.h"
 #include "wifiapp.h"
 #include "util.h"
+#include "ds3231.h"
 
 static const char *TAG = "cmd_console";
 
@@ -676,6 +677,8 @@ static int do_timeshow(int argc, char **argv)
     localtime_r(&now, &timeinfo);
     show_time(&timeinfo);
 
+    time_t t_temp;
+    get_ds3231_time(&t_temp);
 #if 0
    struct timeval tv;
    struct timezone tz;

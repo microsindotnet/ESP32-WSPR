@@ -29,6 +29,7 @@
 #include "freertos/event_groups.h"
 
 extern TaskHandle_t wsprTaskHandle;
+extern bool wspr_active;
 
 int get_wspr_channel_symbols(char *, uint8_t *);
 void wsprTransmitter(void *arg);

@@ -298,7 +298,7 @@ void si5351_set_pll_input(enum si5351_pll, enum si5351_pll_input);
 void si5351_set_vcxo(uint64_t, uint8_t);
 void si5351_set_ref_freq(uint32_t, enum si5351_pll_input);
 
-uint8_t si5351_write_bulk(uint8_t, uint8_t, uint8_t *);
+void si5351_write_bulk(uint8_t, uint8_t, uint8_t *);
 //uint8_t si5351_write(uint8_t, uint8_t);
 //uint8_t si5351_read(uint8_t);
 

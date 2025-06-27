@@ -1,3 +1,4 @@
+#include <string.h>
 #include "esp_log.h"
 #include "driver/gpio.h"
 #include "settings.h"
@@ -42,6 +43,38 @@ void i2cSendRegister(uint8_t reg, uint8_t data)
    tmpdata[0] = reg;
    tmpdata[1] = data;
    esp_err_t ret = i2c_master_transmit(dev_handle, tmpdata, sizeof(tmpdata), I2C_TOOL_TIMEOUT_VALUE_MS);
+   if (ret == ESP_OK) {
+      //ESP_LOGI(TAG, "Write OK");
+   } else if (ret == ESP_ERR_TIMEOUT) {
+      ESP_LOGW(TAG, "Bus is busy");
+   } else {
+      ESP_LOGW(TAG, "Write Failed");
+   }
+
+   if (i2c_master_bus_rm_device(dev_handle) != ESP_OK) {
+      return;
+   }
+}
+
+void i2cSendRegisterBlock(uint8_t reg, uint8_t *data, uint8_t bytes)
+{
+   uint8_t write_buf[9];  // Max 8 data bytes + 1 address byte
+   if (bytes > 8) {
+      ESP_LOGE(TAG, "Write size too large");
+      return;
+   }
+   i2c_device_config_t i2c_dev_conf = {
+      .scl_speed_hz = I2C_SPEED_HZ,
+      .device_address = SISYNTH_DEV_I2C_ADDR,
+   };
+   i2c_master_dev_handle_t dev_handle;
+   if (i2c_master_bus_add_device(i2c_bus_handle, &i2c_dev_conf, &dev_handle) != ESP_OK) {
+      return;
+   }
+
+   write_buf[0] = reg;
+   memcpy(write_buf + 1, data, bytes);
+   esp_err_t ret = i2c_master_transmit(dev_handle, write_buf, bytes+1, I2C_TOOL_TIMEOUT_VALUE_MS);
    if (ret == ESP_OK) {
       //ESP_LOGI(TAG, "Write OK");
    } else if (ret == ESP_ERR_TIMEOUT) {

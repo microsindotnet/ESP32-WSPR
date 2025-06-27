@@ -1,5 +1,5 @@
 08:23 22 июня 2025
-За исходник взял https://github.com/danak6jq/ESP32-WSPR
+За исходник взял https://github.com/danak6jq/ESP32-WSPR (git clone https://github.com/danak6jq/ESP32-WSPR.git).
 
 09:27 23 июня 2025
 Важные изменения:
@@ -38,7 +38,7 @@ dmitriy.lyapunov@chipdip.ru
 E (96) i2c: CONFLICT! driver_ng is not allowed to be used with this old driver
 
 abort() was called at PC 0x4201933f on core 0
---- 0x4201933f: check_i2c_driver_conflict at /home/asinutkin/esp/v5.4.1/esp-idf/components/driver/i2c/i2c.c:1723
+--- 0x4201933f: check_i2c_driver_conflict at ~/esp/v5.4.1/esp-idf/components/driver/i2c/i2c.c:1723
 
 13:30 26 июня 2025
 Убрал зависание register_i2cconfig, взяв инициализацию i2c из rterm. Пока не проверял Si5351.
@@ -66,3 +66,21 @@ wifioff: отключиться от WiFi.
 wifi: показать статус WiFi.
 
 Разборку с WiFi решил оставить на потом. Что дальше: добавить работу с RTC DS3231M.
+
+ idf.py add-dependency "jschwefel/esp-idf-ds3231^1.0.0"
+Executing action: add-dependency
+NOTICE: Created "~/asm/ESP32-WSPR/main/idf_component.yml"
+NOTICE: Successfully added dependency "jschwefel/esp-idf-ds3231": "^1.0.0" to component "main"
+NOTICE: If you want to make additional changes to the manifest file at path ~/asm/ESP32-WSPR/main/idf_component.yml manually, please refer to the documentation: https://docs.espressif.com/projects/idf-component-manager/en/latest/reference/manifest_file.html
+
+Функции esp-idf-ds3231.h заработали сразу "из коробки".
+
+Поток WSPR (wsprTransmitter) работает исправно, но проблема в фукциях Si5351, синтезатор не программируется.
+
+Также есть падения:
+
+E (150208) i2c.master: s_i2c_synchronous_transaction(924): I2C transaction failed
+E (150208) i2c.master: i2c_master_receive(1240): I2C transaction failed
+E (150208) i2capp: i2c_master_receive fail, code 0103
+
+Надо отлаживать функции, которые программируют синтезатор Si5351.

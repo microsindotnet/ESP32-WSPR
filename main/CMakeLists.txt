@@ -12,4 +12,5 @@ idf_component_register(SRCS
                        "i2capp.c"
                        "wifiapp.c"
                        "util.c"
+                       "ds3231.c"
         INCLUDE_DIRS ".")
