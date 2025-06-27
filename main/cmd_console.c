@@ -24,6 +24,7 @@
 #include "pins.h"
 #include "i2capp.h"
 #include "wifiapp.h"
+#include "util.h"
 
 static const char *TAG = "cmd_console";
 
@@ -650,7 +651,7 @@ static void register_off(void)
     ESP_ERROR_CHECK( esp_console_cmd_register(&cmd) );
 }
 
-static int do_timeget(int argc, char **argv)
+static int do_timegetSNTP(int argc, char **argv)
 {
     wifi_obtain_time();
     return 0;
@@ -659,10 +660,103 @@ static int do_timeget(int argc, char **argv)
 static void register_timeget(void)
 {
     const esp_console_cmd_t cmd = {
-        .command = "tget",
-        .help = "Получить точное время по протоколу NTP (WiFi)",
+        .command = "tsntp",
+        .help = "Получить точное время по протоколу NTP (WiFi)ю",
         .hint = NULL,
-        .func = &do_timeget
+        .func = &do_timegetSNTP
+    };
+    ESP_ERROR_CHECK( esp_console_cmd_register(&cmd) );
+}
+
+static int do_timeshow(int argc, char **argv)
+{
+    time_t now = 0;
+    get_sys_time(&now);
+    struct tm timeinfo = {0};
+    localtime_r(&now, &timeinfo);
+    show_time(&timeinfo);
+
+#if 0
+   struct timeval tv;
+   struct timezone tz;
+   struct tm *today;
+   int zone;
+ 
+   gettimeofday(&tv,&tz);
+ 
+   /* Отображение времени в удобном формате: */
+   today = localtime(&tv.tv_sec);
+   printf("%d:%0d:%0d.%ld\n",
+            today->tm_hour,
+            today->tm_min,
+            today->tm_sec,
+            tv.tv_usec);
+   /* Установка временной зоны на часы, не минуты: */
+   zone = tz.tz_minuteswest/60;
+   /* Вычисление для зон восточнее GMT: */
+   if( zone > 12 )
+      zone -= 24;
+   printf("Зона времени: GMT %+d\n", zone);
+   printf("Коррекция летнего времени: %d час\n", tz.tz_dsttime);
+#endif
+   return 0;
+}
+
+static void register_timeshow(void)
+{
+    const esp_console_cmd_t cmd = {
+        .command = "tshow",
+        .help = "Показать текущее системное время.",
+        .hint = NULL,
+        .func = &do_timeshow
+    };
+    ESP_ERROR_CHECK( esp_console_cmd_register(&cmd) );
+}
+
+static int do_timesetmanual(int argc, char **argv)
+{
+    if (argc <= 1 || argc > 2)
+    {
+        printf("Укажите новое время в формате hhmmss.\n");
+    }
+    else
+    {
+        set_sys_time(argv[1]);
+    }
+    return 0;
+}
+
+static void register_timesetmanual(void)
+{
+    const esp_console_cmd_t cmd = {
+        .command = "tsm",
+        .help = "Установить текущее время вручную (hhmmss).",
+        .hint = NULL,
+        .func = &do_timesetmanual
+    };
+    ESP_ERROR_CHECK( esp_console_cmd_register(&cmd) );
+}
+
+static int do_datesetmanual(int argc, char **argv)
+{
+    if (argc <= 1 || argc > 2)
+    {
+        printf("Укажите новую дату в формате YYMMDD.\n");
+    }
+    else
+    {
+        set_sys_date(argv[1]);
+    }
+    return 0;
+}
+
+static void register_datesetmanual(void)
+{
+    const esp_console_cmd_t cmd = {
+        .command = "dsm",
+        .help = "Установить текущую дату вручную (YYMMDD).",
+        .hint = NULL,
+        .func = &do_datesetmanual
     };
     ESP_ERROR_CHECK( esp_console_cmd_register(&cmd) );
 }
@@ -679,4 +773,7 @@ void register_common_commands(void)
     register_off();
     register_nv();
     register_timeget();
+    register_timeshow();
+    register_timesetmanual();
+    register_datesetmanual();
 }

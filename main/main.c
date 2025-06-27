@@ -96,6 +96,10 @@ void config_pins_output (void)
     //configure GPIO with the given settings
     gpio_config(&io_conf);
     LED(0);
+    io_conf.pin_bit_mask = (1ULL<<SI5351_EN);
+    gpio_hold_dis(SI5351_EN);
+    gpio_config(&io_conf);
+    gpio_set_level(SI5351_EN, 1);
 }
 
 #if CONFIG_EXAMPLE_STORE_HISTORY

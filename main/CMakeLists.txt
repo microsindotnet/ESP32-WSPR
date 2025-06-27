@@ -11,4 +11,5 @@ idf_component_register(SRCS
                        "sleep.c"
                        "i2capp.c"
                        "wifiapp.c"
+                       "util.c"
         INCLUDE_DIRS ".")

@@ -62,11 +62,11 @@ uint8_t i2cRecvRegister(uint8_t reg)
 
     i2c_device_config_t i2c_dev_conf = {
         //.dev_addr_length = I2C_ADDR_BIT_LEN_7,
-        .device_address = 0x58,
+        .device_address = SISYNTH_DEV_I2C_ADDR,
         .scl_speed_hz = I2C_SPEED_HZ,
     };
 
-    i2c_master_dev_handle_t dev_handle;
+    i2c_master_dev_handle_t dev_handle = NULL;
     result = i2c_master_bus_add_device(i2c_bus_handle, &i2c_dev_conf, &dev_handle);
     if (ESP_OK != result) {
         ESP_LOGE(TAG, "i2c_master_bus_add_device 2 fail, code %04X", result);

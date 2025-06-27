@@ -4,11 +4,11 @@
 #include <math.h>
 #include <string.h>
 #include <ctype.h>
-#include <time.h>
 
 #include "esp_timer.h"
 #include "wspr.h"
 #include "si5351.h"
+#include "util.h"
 
 /*
  * Copyright (C) 2018 Dana H. Myers, K6JQ
@@ -858,6 +858,19 @@ sendFrame(SNDFILE *f2, char *msg)
 }
 #endif
 
+static void test_gettimeofday (void)
+{
+   struct timeval tv;
+   struct timezone tz;
+ 
+   gettimeofday(&tv,&tz);
+ 
+   printf("Сколько секунд прошло от 1/1/1970: %llu\n", tv.tv_sec);
+   printf("... и микросекунд: %ld\n", tv.tv_usec);
+   printf("Минут западнее Гринвича: %d\n", tz.tz_minuteswest);
+   printf("Коррекция летнего времени: %d час\n",tz.tz_dsttime);
+}
+
 void wsprTransmitter(void *arg)
 {
     const esp_timer_create_args_t periodic_timer_args = {
@@ -890,9 +903,19 @@ void wsprTransmitter(void *arg)
         do
         {
             taskYIELD();
-            time(&now);
-            gmtime_r(&now, &timeinfo);
+//while(1)
+//{
+//printf(".\n");
+vTaskDelay(1000/portTICK_PERIOD_MS);
+//}
+            //time(&now);
+            //assert(clock_gettime(CLOCK_MONOTONIC, &current_time) == 0);
+            //gmtime_r(&now, &timeinfo);
+            //show_time(&timeinfo);
+//test_gettimeofday();
+break;
         } while ((timeinfo.tm_sec != 0) || ((timeinfo.tm_min % 2) != 0));
+continue;
         printf("start: %d:%d\n", timeinfo.tm_min, timeinfo.tm_sec);
 
         /* delay 1 second into the frame */

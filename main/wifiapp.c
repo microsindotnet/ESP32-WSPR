@@ -13,6 +13,7 @@
 #include "settings.h"
 #include "nvsapp.h"
 #include "wifiapp.h"
+#include "util.h"
 
 /* The event group allows multiple bits for each event, but we only care about two events:
  * - we are connected to the AP with an IP
@@ -64,6 +65,7 @@ static esp_event_handler_instance_t instance_any_id = NULL;
 static esp_event_handler_instance_t instance_got_ip = NULL;
 static bool wifi_sta_started = false;
 static bool sntp_started = false;
+static bool wifi_connected = false;
 
 static void event_handler(void* arg, esp_event_base_t event_base,
                                 int32_t event_id, void* event_data)
@@ -84,6 +86,7 @@ static void event_handler(void* arg, esp_event_base_t event_base,
         ESP_LOGI(TAG, "got ip:" IPSTR, IP2STR(&event->ip_info.ip));
         s_retry_num = 0;
         xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
+        wifi_connected = true;
     }
 }
 
@@ -282,9 +285,14 @@ static esp_err_t wifi_init_sta(void)
                 ESP_LOGE(TAG, "esp_wifi_start failed with code=%d", result);
                 break;
             }
+            wifi_sta_started = true;
+            ESP_LOGI(TAG, "wifi_init_sta finished.");
         }
-        wifi_sta_started = true;
-        ESP_LOGI(TAG, "wifi_init_sta finished.");
+        if (!wifi_connected)
+        {
+            printf("esp_wifi_connect...\n");
+            esp_wifi_connect();
+        }
     } while (false);
     if (ESP_OK != result)
     {
@@ -380,15 +388,6 @@ static void initialize_sntp(void)
     sntp_init();
 }
 
-void show_time (struct tm* timeinfo)
-{
-    char buffer[80];
-
-    // Format and print the time
-    strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", timeinfo);
-    printf("Current local time: %s\n", buffer);
-}
-
 void sntp_stop(void);
 
 void wifi_obtain_time(void)
@@ -403,7 +402,7 @@ void wifi_obtain_time(void)
             return;
     }
 
-    if (!sntp_started)
+    if (!sntp_started && wifi_connected)
     {
         initialize_sntp();
         sntp_started = true;
@@ -418,6 +417,11 @@ void wifi_obtain_time(void)
         time(&now);
         localtime_r(&now, &timeinfo);
         show_time(&timeinfo);
+        if (!sntp_started)
+        {
+            ESP_LOGE(TAG, "SNTP not started, return");
+            return;
+        }
     }
 
     //sntp_stop();
