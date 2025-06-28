@@ -416,7 +416,7 @@ void wifi_obtain_time(void)
         vTaskDelay(2000 / portTICK_PERIOD_MS);
         time(&now);
         localtime_r(&now, &timeinfo);
-        show_time(&timeinfo);
+        printf("NTP -> system time: "); show_time(&timeinfo);
         if (!sntp_started)
         {
             ESP_LOGE(TAG, "SNTP not started, return");

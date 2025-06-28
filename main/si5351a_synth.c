@@ -115,7 +115,7 @@ void si5351aSetFrequency(double frequency, uint8_t CLKx)
    }
    else
       rdiv = SI_R_DIV_1;      
-printf("%f\n", frequency);
+//printf("%f\n", frequency);
    // Вычисление коэффициента деления. Здесь константа 900,000,000
    // отражает максимальную внутреннюю частоту PLL 900 МГц.
    divider = (uint32_t) (900000000 / frequency + 0.5);

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "esp_log.h"
 #include "util.h"
+#include "ds3231.h"
 
 static const char *TAG = "util";
 
@@ -11,7 +12,7 @@ void show_time (struct tm* timeinfo)
 
     // Format and print the time
     strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", timeinfo);
-    printf("Current local time: %s\n", buffer);
+    printf("%s\n", buffer);
 }
 
 // Возвратит системное время с учетом временной зоны (+3 часа).
@@ -103,3 +104,29 @@ void set_sys_date(char *yymmdd)
     struct timeval tv = { .tv_sec = new_time, .tv_usec = 0 };
     settimeofday(&tv, NULL);
 }
+
+int do_timeshow(int argc, char **argv);
+
+void check_and_sync_time (void)
+{
+    time_t sys, ds3231;
+    get_sys_time(&sys);
+    get_ds3231_time(&ds3231);
+    if(sys != ds3231)
+    {
+        ESP_LOGW(TAG, "System time differs from RTC. Set system time to RTC.");
+        ESP_LOGW(TAG, "Before:");
+        do_timeshow(0, NULL);
+
+        // Приведение системного времени обратно к UTC:
+        ds3231 -= 3 * 3600;
+        struct timeval tv = { .tv_sec = ds3231, .tv_usec = 0 };
+        settimeofday(&tv, NULL);
+        ESP_LOGW(TAG, "After:");
+    }
+    else
+    {
+        ESP_LOGI(TAG, "No need sync time.");
+    }
+    do_timeshow(0, NULL);
+}   

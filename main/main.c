@@ -76,6 +76,7 @@ SOFTWARE.
 #include "i2capp.h"
 #include "wspr.h"
 #include "task_priorities.h"
+#include "util.h"
 
 static const char *TAG = "main";
 static QueueHandle_t evtq = NULL; // очередь событий приложения
@@ -194,10 +195,11 @@ void app_main(void)
     gmtime_r(&now, &timeinfo);
 
     // Is time set? If not, tm_year will be (1970 - 1900).
-    if (timeinfo.tm_year < (2016 - 1900))
-    {
+    //if (timeinfo.tm_year < (2016 - 1900))
+    //{
         //obtain_time();
-    }
+        check_and_sync_time();
+    //}
 
     // start WSPR transmitter task
     //  XXX: check priority, use proper define

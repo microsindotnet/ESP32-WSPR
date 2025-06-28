@@ -662,23 +662,28 @@ static void register_timeget(void)
 {
     const esp_console_cmd_t cmd = {
         .command = "tsntp",
-        .help = "Получить точное время по протоколу NTP (WiFi)ю",
+        .help = "Получить точное время по протоколу NTP (WiFi).",
         .hint = NULL,
         .func = &do_timegetSNTP
     };
     ESP_ERROR_CHECK( esp_console_cmd_register(&cmd) );
 }
 
-static int do_timeshow(int argc, char **argv)
+int do_timeshow(int argc, char **argv)
 {
     time_t now = 0;
     get_sys_time(&now);
     struct tm timeinfo = {0};
     localtime_r(&now, &timeinfo);
-    show_time(&timeinfo);
+    printf("Current local time: "); show_time(&timeinfo);
+    printf("unix time: %lld\n", now);
 
-    time_t t_temp;
-    get_ds3231_time(&t_temp);
+    get_ds3231_time(&now);
+    localtime_r(&now, &timeinfo);
+    printf("DS3231M RTC time:   "); show_time(&timeinfo);
+    printf("unix time: %lld\n", now);
+    //strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
+    //printf("The current time from the DS3231 RTC module is: %s\n", strftime_buf);
 #if 0
    struct timeval tv;
    struct timezone tz;
@@ -725,6 +730,9 @@ static int do_timesetmanual(int argc, char **argv)
     else
     {
         set_sys_time(argv[1]);
+        time_t now;
+        get_sys_time(&now);
+        set_ds3231_time(&now);
     }
     return 0;
 }
@@ -749,6 +757,9 @@ static int do_datesetmanual(int argc, char **argv)
     else
     {
         set_sys_date(argv[1]);
+        time_t now;
+        get_sys_time(&now);
+        set_ds3231_time(&now);
     }
     return 0;
 }
