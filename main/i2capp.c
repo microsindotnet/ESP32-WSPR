@@ -58,7 +58,7 @@ void i2cSendRegister(uint8_t reg, uint8_t data)
 
 void i2cSendRegisterBlock(uint8_t reg, uint8_t *data, uint8_t bytes)
 {
-   uint8_t write_buf[9];  // Max 8 data bytes + 1 address byte
+   uint8_t write_buf[33];  // Max 8 data bytes + 1 address byte
    if (bytes > 8) {
       ESP_LOGE(TAG, "Write size too large");
       return;
@@ -106,7 +106,7 @@ uint8_t i2cRecvRegister(uint8_t reg)
         return 0;
     }
 
-    result = i2c_master_receive(dev_handle, data_rd, 1, 100 / portTICK_PERIOD_MS);
+    result = i2c_master_receive(dev_handle, data_rd, 1, I2C_TOOL_TIMEOUT_VALUE_MS);
     if (ESP_OK != result) {
         ESP_LOGE(TAG, "i2c_master_receive fail, code %04X", result);
         return 0;

@@ -7,9 +7,9 @@
 
 #include "esp_timer.h"
 #include "wspr.h"
-#include "si5351.h"
 #include "util.h"
 #include "pins.h"
+#include "si5351a_synth.h"
 
 /*
  * Copyright (C) 2018 Dana H. Myers, K6JQ
@@ -44,10 +44,10 @@
  * from tab.c
  */
 
-static uint64_t txFreq = (14095600 + 1500 - 50) * 100;
+static uint64_t txFreq = (14095600 + 1500 - 50);
 // static uint64_t txFreq = (10138700 + 1500 - 4) * 100;
 // static uint64_t txFreq = (7038600 + 1500 - 4) * 100;
-static const uint64_t txStep = (uint64_t)((12000 * 100) / 8192);
+static const double txStep = ((double)12000 / 8192);
 
 static uint8_t syms[162];
 static esp_timer_handle_t periodic_timer;
@@ -376,8 +376,7 @@ acceptable.  Do NOT use for cryptographic purposes.
 -------------------------------------------------------------------------------
 */
 
-static uint32_t
-nhash( const void *key, size_t length, uint32_t initval)
+static uint32_t nhash( const void *key, size_t length, uint32_t initval)
 {
   uint32_t a,b,c;                                          /* internal state */
   union { const void *ptr; size_t i; } u;     /* needed for Mac Powerbook G4 */
@@ -557,8 +556,7 @@ nhash( const void *key, size_t length, uint32_t initval)
  Functions used by wsprsim
  */
 
-static char
-get_locator_character_code(char ch)
+static char get_locator_character_code(char ch)
 {
     if( ch >=48 && ch <=57 ) { //0-9
         return ch-48;
@@ -572,8 +570,7 @@ get_locator_character_code(char ch)
     return -1;
 }
 
-static char
-get_callsign_character_code(char ch)
+static char get_callsign_character_code(char ch)
 {
     if( ch >=48 && ch <=57 ) { //0-9
         return ch-48;
@@ -587,8 +584,7 @@ get_callsign_character_code(char ch)
     return -1;
 }
 
-long unsigned int
-pack_grid4_power(char const *grid4, int power)
+long unsigned int pack_grid4_power(char const *grid4, int power)
 {
     long unsigned int m;
     
@@ -597,8 +593,7 @@ pack_grid4_power(char const *grid4, int power)
     return m;
 }
 
-static long
-unsigned int pack_call(char const *callsign)
+static long unsigned int pack_call(char const *callsign)
 {
     unsigned int i;
     long unsigned int n;
@@ -873,8 +868,8 @@ void wsprTransmitter(void *arg)
     ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
     /* The timer has been created but is not running yet */
 
-    si5351_init(SI5351_CRYSTAL_LOAD_10PF, CONFIG_XTAL_FREQ, 175310);
-    si5351_start(SI5351_CLK0, txFreq);
+    //si5351_init(SI5351_CRYSTAL_LOAD_10PF, CONFIG_XTAL_FREQ, 175310);
+    //si5351_start(SI5351_CLK0, txFreq);
 
     (void)get_wspr_channel_symbols("<SA0LEF> JO99bn 10", syms);
 
@@ -900,8 +895,11 @@ void wsprTransmitter(void *arg)
         vTaskDelay(1000 / portTICK_PERIOD_MS);
 
         /* start first baud */
-        si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
-        si5351_output_enable(SI5351_CLK0, 1);
+        //si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
+        uint64_t f = syms[txIndex++] * txStep + txFreq;
+        si5351aSetFrequency(f, SI5351_OUTPUT);
+        //si5351_output_enable(SI5351_OUTPUT, 1);
+        siSynth_OutEn(1, SI5351_OUTPUT);
 
         /*  start baud timer */
         ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer,
@@ -913,13 +911,16 @@ void wsprTransmitter(void *arg)
             LED_INV();
             /* wait for a baud clock */
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-            si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
+            //si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
+            f = syms[txIndex++] * txStep + txFreq;
+            si5351aSetFrequency(f, SI5351_OUTPUT);
         }
         wspr_active = false;
         printf("stop WSPR\n");
 
         /* turn off the TX */
-        si5351_output_enable(SI5351_CLK0, 0);
+        //si5351_output_enable(SI5351_OUTPUT, 0);
+        siSynth_OutEn(0, SI5351_OUTPUT);
 
         /* stop the baud timer */
         ESP_ERROR_CHECK(esp_timer_stop(periodic_timer));

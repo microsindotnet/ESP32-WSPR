@@ -1,7 +1,7 @@
 idf_component_register(SRCS
                        "wspr.c"
                        "main.c"
-                       "si5351.c"
+                       "si5351a_synth.c"
                        "nvsapp.c"
                        "radiochannels.c"
                        "debug.c"

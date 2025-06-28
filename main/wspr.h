@@ -28,6 +28,8 @@
 #include "freertos/queue.h"
 #include "freertos/event_groups.h"
 
+#define SI5351_OUTPUT 2
+
 extern TaskHandle_t wsprTaskHandle;
 extern bool wspr_active;
 
