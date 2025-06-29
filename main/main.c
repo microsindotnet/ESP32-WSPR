@@ -218,6 +218,7 @@ void app_main(void)
         {
         case EVT_BUTTON_CLICK:
 ESP_LOGW("", "EVT_BUTT_CLICK");
+            check_and_sync_time();
             break;
         case EVT_BUTTON_DOUBLE_CLICK:
 ESP_LOGW("", "EVT_BUTT_DOUBLE_CLICK");

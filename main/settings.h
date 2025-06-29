@@ -13,3 +13,21 @@
 
 #define SISYNTH_DEV_I2C_ADDR 0x60
 #define DS3231_RTC_ADDR      0x68
+
+//#define WSPR_FREQ_HZ 52872000
+//#define WSPR_FREQ_HZ 53647000
+//#define WSPR_FREQ_HZ 70386000
+#define WSPR_FREQ_HZ 10138700   // *
+//#define WSPR_FREQ_HZ 13553900
+//#define WSPR_FREQ_HZ 14095600
+//#define WSPR_FREQ_HZ 18104600
+//#define WSPR_FREQ_HZ 21094600
+//#define WSPR_FREQ_HZ 24924600
+//#define WSPR_FREQ_HZ 28124600
+//#define WSPR_FREQ_HZ 50293000
+
+#define SNTP_SERVER /*CONFIG_SNTP_SERVER*/"pool.ntp.org"
+
+//#define WSPR_MESSAGE "<SA0LEF> JO99bn 10"     // bad
+//#define WSPR_MESSAGE "AJ4VD EL89 3"           // good
+#define WSPR_MESSAGE "UA3AHM K097 23"

@@ -7,8 +7,8 @@
 
 #define CRC_SEED 0xDEADBEEF
 
-#define LSB_MODE 1 // 01
-#define USB_MODE 2 // 10
+#define CW_MODE  0
+#define SSB_MODE 1
 
 typedef int   (*nv_param_func_set_t)(char *val);
 typedef char* (*nv_param_func_get_t)(void);
@@ -33,7 +33,7 @@ typedef struct
     uint8_t timezone;
     uint32_t sleepsec;
     int16_t BFOtx[CHANNEL_MAX];     // offset TX in Hz
-    uint8_t SSBUSB;         // LSB_MODE = 1 или USB_MODE = 2
+    bool ssbmode;           // 1: SSB, 0: CW
     char wifissid[WIFI_MAXLENGTH_SSID];
     char wifipass[WIFI_MAXLENGTH_PASS];
     uint32_t CRC32;

@@ -425,10 +425,10 @@ static int do_info(int argc, char **argv)
         printf(" %u", nvdata.BFOtx[i]);
     printf("\n");
     printf("SSB:         ");
-    if (nvdata.SSBUSB == 1)
-        printf("LSB");
+    if (nvdata.ssbmode)
+        printf("SSB");
     else
-        printf("USB");
+        printf("CW");
     printf("\n");
     printf("wifissid     %s\n",     nvdata.wifissid);
     printf("wifipass     %s\n",     nvdata.wifipass);

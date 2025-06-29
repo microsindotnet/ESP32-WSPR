@@ -10,6 +10,8 @@
 #include "util.h"
 #include "pins.h"
 #include "si5351a_synth.h"
+#include "settings.h"
+#include "nvsapp.h"
 
 /*
  * Copyright (C) 2018 Dana H. Myers, K6JQ
@@ -43,11 +45,6 @@
 /*
  * from tab.c
  */
-
-static uint64_t txFreq = (14095600 + 1500 - 50);
-// static uint64_t txFreq = (10138700 + 1500 - 4) * 100;
-// static uint64_t txFreq = (7038600 + 1500 - 4) * 100;
-static const double txStep = ((double)12000 / 8192);
 
 static uint8_t syms[162];
 static esp_timer_handle_t periodic_timer;
@@ -855,6 +852,36 @@ sendFrame(SNDFILE *f2, char *msg)
 }
 #endif
 
+static void dumpTransmitterSymbols(uint8_t *syms)
+{
+    int i;
+    for (i = 0; i < 162; i++)
+    {
+        printf("%d,", syms[i]);
+        if ((i % 30) == 29)
+            printf("\n");
+    }
+    printf("\n");
+}
+
+static double sym_to_freq(uint8_t sym, bool ssb)
+{
+    double txFreq, txStep;
+    if (ssb)
+    {
+        //txFreq = (double)WSPR_FREQ_HZ - 1500 + 50;
+        txFreq = (double)WSPR_FREQ_HZ * nvdata.fK + 2900 + 50;
+        txStep = (double)12000 / 8192;
+    }
+    else
+    {
+        txFreq = (double)WSPR_FREQ_HZ * nvdata.fK + 600 - 50;
+        txStep = (double)-12000 / 8192;
+    }
+    
+    return (double)sym * txStep + txFreq;
+}
+
 void wsprTransmitter(void *arg)
 {
     const esp_timer_create_args_t periodic_timer_args = {
@@ -871,7 +898,7 @@ void wsprTransmitter(void *arg)
     //si5351_init(SI5351_CRYSTAL_LOAD_10PF, CONFIG_XTAL_FREQ, 175310);
     //si5351_start(SI5351_CLK0, txFreq);
 
-    (void)get_wspr_channel_symbols("<SA0LEF> JO99bn 10", syms);
+    (void)get_wspr_channel_symbols(WSPR_MESSAGE, syms);
 
     /* send frame */
     while (true)
@@ -896,7 +923,9 @@ void wsprTransmitter(void *arg)
 
         /* start first baud */
         //si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
-        uint64_t f = syms[txIndex++] * txStep + txFreq;
+        double f = sym_to_freq(syms[txIndex++], nvdata.ssbmode);
+const char* modetxt = nvdata.ssbmode ? "SSB" : "CW"; 
+printf("%s: %f\n", modetxt, f);
         si5351aSetFrequency(f, SI5351_OUTPUT);
         //si5351_output_enable(SI5351_OUTPUT, 1);
         siSynth_OutEn(1, SI5351_OUTPUT);
@@ -906,13 +935,15 @@ void wsprTransmitter(void *arg)
                                                  (1000000ULL * 8192) / 12000));
         wspr_active = true;
         /* bang out the rest of the frame under timer control */
+dumpTransmitterSymbols(syms);
         while (txIndex < 162)
         {
             LED_INV();
             /* wait for a baud clock */
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             //si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
-            f = syms[txIndex++] * txStep + txFreq;
+            f = sym_to_freq(syms[txIndex++], nvdata.ssbmode);
+printf("%s: %f\n", modetxt, f);
             si5351aSetFrequency(f, SI5351_OUTPUT);
         }
         wspr_active = false;
@@ -924,6 +955,7 @@ void wsprTransmitter(void *arg)
 
         /* stop the baud timer */
         ESP_ERROR_CHECK(esp_timer_stop(periodic_timer));
+        check_and_sync_time();
     }
 
     /*

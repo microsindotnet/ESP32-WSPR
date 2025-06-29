@@ -46,7 +46,7 @@ const TNVsettings nvdefault =
         0,
         0
     },
-    USB_MODE,
+    SSB_MODE,
     "sv",
     "sveta1476",
     0                     // CRC32
@@ -316,13 +316,13 @@ static char* nv_get_BFOtx (void)
     return "";
 }
 
-static int nv_set_SSBUSB (char *val)
+static int nv_set_SSB_or_CW (char *val)
 {
     int result = 0;
-    if (0 == strcmp("LSB", val))
-        nvdata.SSBUSB = LSB_MODE;
-    else if (0 == strcmp("USB", val))
-        nvdata.SSBUSB = USB_MODE;
+    if (0 == strcmp("CW", val))
+        nvdata.ssbmode = CW_MODE;
+    else if (0 == strcmp("SSB", val))
+        nvdata.ssbmode = SSB_MODE;
     else
     {
         ESP_LOGE(TAG, "Ошибка %s", val);
@@ -331,15 +331,15 @@ static int nv_set_SSBUSB (char *val)
     return result;
 }
 
-static char* nv_get_SSBUSB (void)
+static char* nv_get_SSB_or_CW (void)
 {
     static char result[64];
-    if (LSB_MODE == nvdata.SSBUSB)
-        strcpy (result, "LSB");
-    else if (USB_MODE == nvdata.SSBUSB)
-        strcpy (result, "USB");
+    if (CW_MODE == nvdata.ssbmode)
+        strcpy (result, "CW");
+    else if (SSB_MODE == nvdata.ssbmode)
+        strcpy (result, "SSB");
     else
-        sprintf(result, "Ошибочное значение nvdata.SSBUSB: %hhu", nvdata.SSBUSB);
+        sprintf(result, "Ошибочное значение nvdata.SSB: %hhu", nvdata.ssbmode);
     return result;
 }
 
@@ -427,9 +427,9 @@ TNVparam nvparam[] =
         .funcget = nv_get_BFOtx
     },
     {
-        .name = "SSBUSB",
-        .funcset = nv_set_SSBUSB,
-        .funcget = nv_get_SSBUSB
+        .name = "ssbmode",
+        .funcset = nv_set_SSB_or_CW,
+        .funcget = nv_get_SSB_or_CW
     },
     {
         .name = "wifissid",
@@ -544,7 +544,7 @@ esp_err_t LoadNV (TNVsettings *pnvs)
         if (ESP_OK != err) break;;
         err = loadBFOtx(my_nvs_handle, pnvs->BFOtx);
         if (ESP_OK != err) break;
-        err = nvs_get_u8(my_nvs_handle, "SSBUSB", &pnvs->SSBUSB);
+        err = nvs_get_u8(my_nvs_handle, "ssbmode", (uint8_t*)&pnvs->ssbmode);
         if (ESP_OK != err) break;
         size_t length = WIFI_MAXLENGTH_SSID;
         err = nvs_get_str(my_nvs_handle, "wifissid", pnvs->wifissid, &length);
@@ -620,7 +620,7 @@ void SaveNV (TNVsettings *pnvs)
         if (ESP_OK != err) break;
         err = saveBFOtx(my_nvs_handle, pnvs->BFOtx);
         if (ESP_OK != err) break;
-        err = nvs_set_u8(my_nvs_handle,  "SSBUSB",       pnvs->SSBUSB);
+        err = nvs_set_u8(my_nvs_handle,  "ssbmode",      pnvs->ssbmode);
         if (ESP_OK != err) break;
         err = nvs_set_str(my_nvs_handle, "wifissid",     pnvs->wifissid);
         if (ESP_OK != err) break;
@@ -656,10 +656,10 @@ void ShowNV(TNVsettings *pnvs)
         printf(" %u", pnvs->BFOtx[i]);
     printf("\n");
     printf("SSB:         ");
-    if (pnvs->SSBUSB == 1)
-        printf("LSB");
-    else
+    if (pnvs->ssbmode)
         printf("USB");
+    else
+        printf("CW");
     printf("\n");
     printf("wifissid     %s\n",     pnvs->wifissid);
     printf("wifipass     %s\n",     pnvs->wifipass);
