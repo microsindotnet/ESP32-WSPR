@@ -176,4 +176,28 @@ f = syms[txIndex++] * -txStep + txFreq;
 0546  -25   0.7   10.140167   -1   UA3AHM        KA97     23   2453
 0546  -15   0.7   10.140267   -2   UA3AHM        KA97     23   2453
 
-Евгений: напиши что было сделано (doc\250629wspr-ot4et.txt).
+Евгений: напиши что было сделано (doc\250629wspr-ot4et.txt). Договорились, что Евгений мне заплатит 50 т. р. за радиотермометр и за WSPR.
+
+08:49 30 июня 2025
+[Как обновить прошивку]
+
+1. Установить esptool.py (https://docs.espressif.com/projects/esptool/en/latest/esp32/installation.html).
+
+2. python esptool.py erase_flash -p ИМЯ_ПОРТА
+
+ИМЯ_ПОРТА это COMn на Windows или /dev/ttyACMn на Ubuntu.
+
+3. python esptool.py --chip ESP32-C3 merge_bin -o ./merged-flash.bin --flash_mode dio --flash_freq 80m --flash_size 4MB 0x0 ./build/bootloader/bootloader.bin 0x10000 ./build/si_wspr_2.bin 0x8000 ./build/partition_table/partition-table.bin
+
+4. python esptool.py -p /dev/ttyACM0 write_flash 0x0 ./merged-flash.bin
+
+Голый модуль падает из-за того, что нет подключения к DS3231M.
+
+Нарисовал схемы макетов rterm и ESP32-WSPR, выслал Евгению. Договорился, что я спаяю макеты, каждый по 5 т. р.
+
+Заказал на OZON модули Si5351 и ESP32-C3 Super Mini, каждого по 4 шт.
+
+заказ № 0125329297-0012 • 8 товаров
+Оплачено 2952 ₽ Картой онлайн MIR **5212
+
+Евгений перевел мне на Сбер 3500 с учетом мелочевки.

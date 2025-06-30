@@ -102,6 +102,9 @@ void config_pins_output (void)
     gpio_hold_dis(SI5351_EN);
     gpio_config(&io_conf);
     gpio_set_level(SI5351_EN, 1);
+    io_conf.pin_bit_mask = (1ULL<<BEEPER_BTN);
+    gpio_config(&io_conf);
+    gpio_set_level(BEEPER_BTN, 0);
 }
 
 #if CONFIG_EXAMPLE_STORE_HISTORY
@@ -124,17 +127,38 @@ static void initialize_filesystem(void)
 }
 #endif // CONFIG_EXAMPLE_STORE_HISTORY
 
-static void BtnClick (void)
+static void TimeSetBtnClick (void)
 {
     TEvent evt;
-    evt.id = EVT_BUTTON_CLICK;
+    evt.id = EVT_TIME_SET_BTN_CLICK;
     xQueueSend(evtq, &evt, 0);
 }
 
-static void BtnDblClick (void)
+static void TimeSetBtnDblClick (void)
 {
     TEvent evt;
-    evt.id = EVT_BUTTON_DOUBLE_CLICK;
+    evt.id = EVT_TIME_SET_BTN_DOUBLE_CLICK;
+    xQueueSend(evtq, &evt, 0);
+}
+
+static void StartBtnClick (void)
+{
+    TEvent evt;
+    evt.id = EVT_START_BTN_CLICK;
+    xQueueSend(evtq, &evt, 0);
+}
+
+static void StartBtnDblClick (void)
+{
+    TEvent evt;
+    evt.id = EVT_START_BTN_DOUBLE_CLICK;
+    xQueueSend(evtq, &evt, 0);
+}
+
+void Beep (void)
+{
+    TEvent evt;
+    evt.id = EVT_BEEP;
     xQueueSend(evtq, &evt, 0);
 }
 
@@ -169,12 +193,15 @@ void app_main(void)
 
     config_pins_output();
 
-    register_i2ctools();
+//register_i2ctools();
     register_common_commands();
-    I2Cinit();
-    OBInit(BOOT_PIN);
-    OBAttachClick(BOOT_PIN, BtnClick);
-    OBAttachDoubleClick(BOOT_PIN, BtnDblClick);
+//I2Cinit();
+    OBInit(TIME_SET_BTN);
+    OBInit(START_BTN);
+    OBAttachClick(TIME_SET_BTN, TimeSetBtnClick);
+    OBAttachDoubleClick(TIME_SET_BTN, TimeSetBtnDblClick);
+    OBAttachClick(START_BTN, StartBtnClick);
+    OBAttachDoubleClick(START_BTN, StartBtnDblClick);
 
     nvstorageinit();
     if (ESP_OK != LoadNV(&nvdata))
@@ -198,31 +225,51 @@ void app_main(void)
     //if (timeinfo.tm_year < (2016 - 1900))
     //{
         //obtain_time();
-        check_and_sync_time();
+//check_and_sync_time();
     //}
 
     // start WSPR transmitter task
     //  XXX: check priority, use proper define
-    xTaskCreate(wsprTransmitter, "WSPR", 4096, NULL, PRIORITY_WSPR, &wsprTaskHandle);
+//xTaskCreate(wsprTransmitter, "WSPR", 4096, NULL, PRIORITY_WSPR, &wsprTaskHandle);
 
     // start console REPL
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
+    bool beeper_activated = false;
     while(1)
     {
         if (!wspr_active)
             LED_INV();
         TEvent appevt;
         if (pdFALSE == xQueueReceive(evtq, &appevt, 100 / portTICK_PERIOD_MS))
+        {
+            if (beeper_activated)
+            {
+                gpio_set_level(BEEPER_BTN, 0);
+                beeper_activated = false;
+            }
             continue;
+        }
         switch(appevt.id)
         {
-        case EVT_BUTTON_CLICK:
-ESP_LOGW("", "EVT_BUTT_CLICK");
-            check_and_sync_time();
+        case EVT_TIME_SET_BTN_CLICK:
+ESP_LOGW("", "EVT_TIME_SET_BTN_CLICK");
+//check_and_sync_time();
             break;
-        case EVT_BUTTON_DOUBLE_CLICK:
-ESP_LOGW("", "EVT_BUTT_DOUBLE_CLICK");
+        case EVT_TIME_SET_BTN_DOUBLE_CLICK:
+ESP_LOGW("", "EVT_TIME_SET_BTN_DOUBLE_CLICK");
             break;
+        case EVT_START_BTN_CLICK:
+ESP_LOGW("", "EVT_START_BTN_CLICK");
+            Beep();
+            break;
+        case EVT_START_BTN_DOUBLE_CLICK:
+ESP_LOGW("", "EVT_START_BTN_DOUBLE_CLICK");
+            break;
+        case EVT_BEEP:
+            gpio_set_level(BEEPER_BTN, 1);
+            beeper_activated = true;
+            break;
+            
         default:
             ESP_LOGW(__FUNCTION__, "? evt %u", appevt.id);
         }

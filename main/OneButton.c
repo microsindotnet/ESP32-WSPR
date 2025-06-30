@@ -18,7 +18,7 @@
 #include "pins.h"
 
 #define BUTT_CHECK_INTERVAL_MS 10
-#define MAX_BUTTONS 1
+#define MAX_BUTTONS 2
 
 typedef struct
 {
@@ -30,19 +30,23 @@ typedef struct
 static TButton b[MAX_BUTTONS] = 
 {
    {
-      .pin = BOOT_PIN,
+      .pin = TIME_SET_BTN,
+      .th = NULL
+   },
+   {
+      .pin = START_BTN,
       .th = NULL
    }
 };
 
 static inline uint8_t pin_to_idx (uint8_t pin)
 {
-   return 0;
+   return TIME_SET_BTN == pin ? 0 : 1;
 }
 
 static inline uint8_t th_to_idx (TimerHandle_t th)
 {
-   return 0;
+   return th == b[0].th ? 0 : 1;
 }
 
 // ----- Функция машины состояний -----
@@ -165,6 +169,7 @@ void OBInit (uint8_t pin)
       .pull_up_en   = GPIO_PULLUP_ENABLE,
       .intr_type    = GPIO_INTR_DISABLE };
    ESP_ERROR_CHECK(gpio_config(&pincfg));
+
    TOb *pob = &pb->ob;
    //Инициализация значений по умолчанию для кнопки:
    pob->clickTicks = SHORT_TICKS_DEFAULT;
