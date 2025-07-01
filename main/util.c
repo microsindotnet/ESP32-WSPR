@@ -118,6 +118,9 @@ void check_and_sync_time (void)
         ESP_LOGW(TAG, "Before:");
         do_timeshow(0, NULL);
 
+        // Что можно было бы доработать: использовать функцию ds3231_set_esp_with_rtc?
+        // И надо проверить, какой вариант работает былстрее.
+
         // Приведение системного времени обратно к UTC:
         ds3231 -= 3 * 3600;
         struct timeval tv = { .tv_sec = ds3231, .tv_usec = 0 };
@@ -129,4 +132,4 @@ void check_and_sync_time (void)
         ESP_LOGI(TAG, "No need sync time.");
     }
     do_timeshow(0, NULL);
-}   
+}

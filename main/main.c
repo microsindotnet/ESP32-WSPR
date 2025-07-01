@@ -253,7 +253,8 @@ void app_main(void)
         {
         case EVT_TIME_SET_BTN_CLICK:
 ESP_LOGW("", "EVT_TIME_SET_BTN_CLICK");
-//check_and_sync_time();
+            reset_minutes_and_seconds();
+            check_and_sync_time();
             break;
         case EVT_TIME_SET_BTN_DOUBLE_CLICK:
 ESP_LOGW("", "EVT_TIME_SET_BTN_DOUBLE_CLICK");
