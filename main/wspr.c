@@ -50,10 +50,10 @@ static uint8_t syms[162];
 static esp_timer_handle_t periodic_timer;
 TaskHandle_t wsprTaskHandle;
 bool wspr_active = false;
+TMode mode = MODE_IDLE;
 
 static void periodic_timer_callback(void *arg)
 {
-
     /* kick the transmitter task */
     xTaskNotifyGive(wsprTaskHandle);
 }
@@ -64,7 +64,7 @@ static void periodic_timer_callback(void *arg)
  File name: tab.c
  Description: 8-bit parity lookup table.
 */
-const uint8_t Partab[] = {
+static const uint8_t Partab[] = {
  0, 1, 1, 0, 1, 0, 0, 1,
  1, 0, 0, 1, 0, 1, 1, 0,
  1, 0, 0, 1, 0, 1, 1, 0,
@@ -98,8 +98,6 @@ const uint8_t Partab[] = {
  0, 1, 1, 0, 1, 0, 0, 1,
  1, 0, 0, 1, 0, 1, 1, 0,
 };
-
-
 
 /*
  * from fano.c
@@ -833,25 +831,6 @@ int get_wspr_channel_symbols(char* rawmessage, uint8_t* symbols)
     return 1;
 }
 
-#if 0
-
-uint8_t syms[162];
-
-static void
-sendFrame(SNDFILE *f2, char *msg)
-{
-	float v = 0.0;
-	int i;
-
-    i = get_wspr_channel_symbols(msg, syms);
-
-    printf("getsym: %d\n", i);
-
-    sendFrame(f2, "<K6JQ> CM88WE 37");
-    //sendFrame(f2, "WA6ZGB CM88 20");
-}
-#endif
-
 static void dumpTransmitterSymbols(uint8_t *syms)
 {
     int i;
@@ -891,6 +870,7 @@ void wsprTransmitter(void *arg)
     int txIndex;
     time_t now;
     struct tm timeinfo;
+    const char* modetxt = "";
 
     ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
     /* The timer has been created but is not running yet */
@@ -924,8 +904,11 @@ void wsprTransmitter(void *arg)
         /* start first baud */
         //si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
         double f = sym_to_freq(syms[txIndex++], nvdata.ssbmode);
-const char* modetxt = nvdata.ssbmode ? "SSB" : "CW"; 
+if (nvdata.debug)
+{
+modetxt = nvdata.ssbmode ? "SSB" : "CW";
 printf("%s: %f\n", modetxt, f);
+}
         si5351aSetFrequency(f, SI5351_OUTPUT);
         //si5351_output_enable(SI5351_OUTPUT, 1);
         siSynth_OutEn(1, SI5351_OUTPUT);
@@ -935,15 +918,20 @@ printf("%s: %f\n", modetxt, f);
                                                  (1000000ULL * 8192) / 12000));
         wspr_active = true;
         /* bang out the rest of the frame under timer control */
+if (nvdata.debug)
+{
 dumpTransmitterSymbols(syms);
+}
         while (txIndex < 162)
         {
-            LED_INV();
             /* wait for a baud clock */
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             //si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
             f = sym_to_freq(syms[txIndex++], nvdata.ssbmode);
+if (nvdata.debug)
+{
 printf("%s: %f\n", modetxt, f);
+}
             si5351aSetFrequency(f, SI5351_OUTPUT);
         }
         wspr_active = false;

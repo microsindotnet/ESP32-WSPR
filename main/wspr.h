@@ -30,6 +30,13 @@
 
 #define SI5351_OUTPUT 2
 
+typedef enum {
+    MODE_IDLE = 0,
+    MODE_WSPR,
+    MODE_WSPR_TEST
+}TMode;
+
+extern TMode mode;
 extern TaskHandle_t wsprTaskHandle;
 extern bool wspr_active;
 

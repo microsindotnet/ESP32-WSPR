@@ -77,6 +77,8 @@ SOFTWARE.
 #include "wspr.h"
 #include "task_priorities.h"
 #include "util.h"
+#include "ds3231.h"
+#include "si5351a_synth.h"
 
 static const char *TAG = "main";
 static QueueHandle_t evtq = NULL; // очередь событий приложения
@@ -155,11 +157,85 @@ static void StartBtnDblClick (void)
     xQueueSend(evtq, &evt, 0);
 }
 
-void Beep (void)
+static void Beep (void)
 {
     TEvent evt;
     evt.id = EVT_BEEP;
     xQueueSend(evtq, &evt, 0);
+}
+
+static void blink_mode_indicator (void)
+{
+    static uint8_t cnt = 0;
+
+    switch(mode)
+    {
+    case MODE_IDLE:
+        if (0 == cnt)
+        {
+            LED(1);
+            cnt++;
+        }
+        else if (1 == cnt)
+        {
+            LED(0);
+            cnt++;
+        }
+        else if (cnt < 9)
+        {
+            cnt++;
+        }
+        else
+        {
+            cnt = 0;
+        }
+        break;
+    case MODE_WSPR:
+        if (!wspr_active)
+        {
+            if ((0 == cnt) || (2 == cnt))
+            {
+                LED(1);
+                cnt++;
+            }
+            else if ((1 == cnt) || (3 == cnt))
+            {
+                LED(0);
+                cnt++;
+            }
+            else if (cnt < 9)
+            {
+                cnt++;
+            }
+            else
+            {
+                cnt = 0;
+            }
+        }
+        else
+        {
+            if (cnt == 0)
+            {
+                LED(1);
+            }
+            else if (cnt == 5)
+            {
+                LED(0);
+            }
+            if (cnt < 9)
+            {
+                cnt++;
+            }
+            else
+            {
+                cnt = 0;
+            }
+        }
+        break;
+    case MODE_WSPR_TEST:
+        LED_INV();
+        break;
+    }
 }
 
 void app_main(void)
@@ -193,9 +269,9 @@ void app_main(void)
 
     config_pins_output();
 
-//register_i2ctools();
+    register_i2ctools();
     register_common_commands();
-//I2Cinit();
+    I2Cinit();
     OBInit(TIME_SET_BTN);
     OBInit(START_BTN);
     OBAttachClick(TIME_SET_BTN, TimeSetBtnClick);
@@ -225,20 +301,15 @@ void app_main(void)
     //if (timeinfo.tm_year < (2016 - 1900))
     //{
         //obtain_time();
-//check_and_sync_time();
+        check_and_sync_time();
     //}
-
-    // start WSPR transmitter task
-    //  XXX: check priority, use proper define
-//xTaskCreate(wsprTransmitter, "WSPR", 4096, NULL, PRIORITY_WSPR, &wsprTaskHandle);
 
     // start console REPL
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
     bool beeper_activated = false;
     while(1)
     {
-        if (!wspr_active)
-            LED_INV();
+        blink_mode_indicator();
         TEvent appevt;
         if (pdFALSE == xQueueReceive(evtq, &appevt, 100 / portTICK_PERIOD_MS))
         {
@@ -252,16 +323,40 @@ void app_main(void)
         switch(appevt.id)
         {
         case EVT_TIME_SET_BTN_CLICK:
-ESP_LOGW("", "EVT_TIME_SET_BTN_CLICK");
+ESP_LOGW(TAG, "EVT_TIME_SET_BTN_CLICK");
+            Beep();
             reset_minutes_and_seconds();
             check_and_sync_time();
             break;
         case EVT_TIME_SET_BTN_DOUBLE_CLICK:
-ESP_LOGW("", "EVT_TIME_SET_BTN_DOUBLE_CLICK");
+ESP_LOGW(TAG, "EVT_TIME_SET_BTN_DOUBLE_CLICK");
             break;
         case EVT_START_BTN_CLICK:
-ESP_LOGW("", "EVT_START_BTN_CLICK");
             Beep();
+            if (MODE_IDLE == mode)
+            {
+                ESP_LOGW(TAG, "MODE_WSPR");
+                mode = MODE_WSPR;
+                // start WSPR transmitter task
+                //  XXX: check priority, use proper define
+                check_and_sync_time();
+                xTaskCreate(wsprTransmitter, "WSPR", 4096, NULL, PRIORITY_WSPR, &wsprTaskHandle);
+            }
+            else if (MODE_WSPR == mode)
+            {
+                ESP_LOGW(TAG, "MODE_TEST");
+                mode = MODE_WSPR_TEST;
+                vTaskDelete(wsprTaskHandle);
+                wspr_active = false;
+                siSynth_OutEn(0, SI5351_OUTPUT);
+            }
+            else if (MODE_WSPR_TEST == mode)
+            {
+                ESP_LOGW(TAG, "MODE_IDLE");
+                mode = MODE_IDLE;
+                wspr_active = false;
+                siSynth_OutEn(0, SI5351_OUTPUT);
+            }
             break;
         case EVT_START_BTN_DOUBLE_CLICK:
 ESP_LOGW("", "EVT_START_BTN_DOUBLE_CLICK");
