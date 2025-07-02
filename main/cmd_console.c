@@ -432,6 +432,8 @@ static int do_info(int argc, char **argv)
     printf("\n");
     printf("wifissid     %s\n",     nvdata.wifissid);
     printf("wifipass     %s\n",     nvdata.wifipass);
+    printf("wspr_sta     %u\n",     nvdata.wspr_sta);
+    printf("wspr_int     %u\n",     nvdata.wspr_int);
     printf("CRC32        %08lX\n",  nvdata.CRC32);
     return 0;
 }
@@ -682,32 +684,7 @@ int do_timeshow(int argc, char **argv)
     localtime_r(&now, &timeinfo);
     printf("DS3231M RTC time:   "); show_time(&timeinfo);
     printf("unix time: %lld\n", now);
-    //strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
-    //printf("The current time from the DS3231 RTC module is: %s\n", strftime_buf);
-#if 0
-   struct timeval tv;
-   struct timezone tz;
-   struct tm *today;
-   int zone;
- 
-   gettimeofday(&tv,&tz);
- 
-   /* Отображение времени в удобном формате: */
-   today = localtime(&tv.tv_sec);
-   printf("%d:%0d:%0d.%ld\n",
-            today->tm_hour,
-            today->tm_min,
-            today->tm_sec,
-            tv.tv_usec);
-   /* Установка временной зоны на часы, не минуты: */
-   zone = tz.tz_minuteswest/60;
-   /* Вычисление для зон восточнее GMT: */
-   if( zone > 12 )
-      zone -= 24;
-   printf("Зона времени: GMT %+d\n", zone);
-   printf("Коррекция летнего времени: %d час\n", tz.tz_dsttime);
-#endif
-   return 0;
+    return 0;
 }
 
 static void register_timeshow(void)

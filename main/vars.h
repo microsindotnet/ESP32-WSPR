@@ -1,5 +1,6 @@
 #pragma once
 #include <stdbool.h>
+#include <time.h>
 #include "freertos/FreeRTOS.h"
 
 typedef enum
@@ -25,3 +26,5 @@ typedef struct
 }TEvent;
 
 extern bool ledval;
+extern time_t ds3231time;
+extern struct tm ds3231timeinfo;

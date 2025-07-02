@@ -2,6 +2,7 @@
 #include "driver/gpio.h"
 #include "vars.h"
 
+#define DEBUG_PIN    0  // отладочный пин
 #define BEEPER_BTN   1  // пищалка, активируется единичкой 
 #define START_BTN    2  // кнопка запуска передачи WSPR 
 #define SI5351_EN    3  // синтезатор si5351, включение питания
@@ -12,3 +13,4 @@
 
 #define LED(n) ledval = !n;gpio_set_level(LED_PIN, ledval)
 #define LED_INV() {ledval?gpio_set_level(LED_PIN, 0):gpio_set_level(LED_PIN, 1);ledval = !ledval;}
+#define DEBUG(n) {if (n) {gpio_set_level(DEBUG_PIN, 1);} else {gpio_set_level(DEBUG_PIN, 0);}}

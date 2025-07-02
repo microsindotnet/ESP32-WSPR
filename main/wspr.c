@@ -12,6 +12,7 @@
 #include "si5351a_synth.h"
 #include "settings.h"
 #include "nvsapp.h"
+#include "ds3231.h"
 
 /*
  * Copyright (C) 2018 Dana H. Myers, K6JQ
@@ -47,11 +48,11 @@
  */
 
 static uint8_t syms[162];
-static esp_timer_handle_t periodic_timer;
+static esp_timer_handle_t periodic_timer = NULL;
 TaskHandle_t wsprTaskHandle;
 bool wspr_active = false;
 TMode mode = MODE_IDLE;
-
+static TMode last_mode;
 static void periodic_timer_callback(void *arg)
 {
     /* kick the transmitter task */
@@ -861,16 +862,57 @@ static double sym_to_freq(uint8_t sym, bool ssb)
     return (double)sym * txStep + txFreq;
 }
 
+void wait_for_start (void)
+{
+    static uint8_t start_point;
+    while (true)
+    {
+        if (last_mode != mode)
+        {
+            start_point = nvdata.wspr_sta;
+            last_mode = mode;
+        }
+        if (MODE_WSPR == mode)
+        {
+            if (ds3231timeinfo.tm_sec == 0 && ds3231timeinfo.tm_min == start_point)
+            {
+                start_point += nvdata.wspr_int;
+                if (start_point > 58)
+                {
+                    start_point = nvdata.wspr_sta;
+                }
+                break;
+            }
+        }
+        else if (MODE_WSPR_TEST == mode)
+        {
+            if (ds3231timeinfo.tm_sec == 0 && (ds3231timeinfo.tm_min % 2) == 0)
+                break;
+        }
+        vTaskDelay(30 / portTICK_PERIOD_MS);
+    };
+    printf("start WSPR: %d:%d\n", ds3231timeinfo.tm_min, ds3231timeinfo.tm_sec);
+}
+
+static void stop_wspr(void)
+{
+    /* turn off the TX */
+    //si5351_output_enable(SI5351_OUTPUT, 0);
+    siSynth_OutEn(0, SI5351_OUTPUT);
+
+    /* stop the baud timer */
+    ESP_ERROR_CHECK(esp_timer_stop(periodic_timer));
+    wspr_active = false;
+}
+
 void wsprTransmitter(void *arg)
 {
-    const esp_timer_create_args_t periodic_timer_args = {
-        .callback = &periodic_timer_callback,
-        /* name is optional, but may help identify the timer when debugging */
-        .name = "baud"};
-    int txIndex;
-    time_t now;
-    struct tm timeinfo;
     const char* modetxt = "";
+
+    const esp_timer_create_args_t periodic_timer_args = {
+            .callback = &periodic_timer_callback,
+            /* name is optional, but may help identify the timer when debugging */
+            .name = "baud"};
 
     ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
     /* The timer has been created but is not running yet */
@@ -883,24 +925,12 @@ void wsprTransmitter(void *arg)
     /* send frame */
     while (true)
     {
-        txIndex = 0;
-
-        /*
-         * XXX: do limited duty-cycle here
-         */
-        do
-        {
-            //taskYIELD();
-            time(&now);
-            gmtime_r(&now, &timeinfo);
-            vTaskDelay(30 / portTICK_PERIOD_MS);
-            //show_time(&timeinfo);
-        } while ((timeinfo.tm_sec != 0) || ((timeinfo.tm_min % 2) != 0));
-        printf("start WSPR: %d:%d\n", timeinfo.tm_min, timeinfo.tm_sec);
+        wait_for_start();
 
         /* delay 1 second into the frame */
         vTaskDelay(1000 / portTICK_PERIOD_MS);
 
+        int txIndex = 0;
         /* start first baud */
         //si5351_set_freq(syms[txIndex++] * txStep + txFreq, SI5351_CLK0);
         double f = sym_to_freq(syms[txIndex++], nvdata.ssbmode);
@@ -933,17 +963,14 @@ if (nvdata.debug)
 printf("%s: %f\n", modetxt, f);
 }
             si5351aSetFrequency(f, SI5351_OUTPUT);
+            if (last_mode != mode)
+            {
+                last_mode = mode;
+                break;
+            }
         }
-        wspr_active = false;
-        printf("stop WSPR\n");
-
-        /* turn off the TX */
-        //si5351_output_enable(SI5351_OUTPUT, 0);
-        siSynth_OutEn(0, SI5351_OUTPUT);
-
-        /* stop the baud timer */
-        ESP_ERROR_CHECK(esp_timer_stop(periodic_timer));
-        check_and_sync_time();
+        stop_wspr();
+        printf("stop WSPR: %d:%d\n", ds3231timeinfo.tm_min, ds3231timeinfo.tm_sec);
     }
 
     /*

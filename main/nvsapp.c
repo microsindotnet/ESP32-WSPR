@@ -24,15 +24,15 @@ static char paramstr[16];
 const TNVsettings nvdefault =
 {
     CRC_SEED,
-    0,                    // save_counter
-    false,                // debug
-    0,                    // channel 0..9 (=> 1..10)
-    true,                // GPSused
-    25000000,            // quartz freq (25 or 27 MHz)
+    0,                  // save_counter
+    false,              // debug
+    0,                  // channel 0..9 (=> 1..10)
+    true,               // GPSused
+    25000000,           // quartz freq (25 or 27 MHz)
     0.999828/*0.999827600*/,         // fK (factor for freq quartz correction)
-    3.278,               // vref
-    3,                   // time zone
-    60,                  // sleep seconds
+    3.278,              // vref
+    3,                  // time zone
+    60,                 // sleep seconds
     // BFOtx:
     {
         0,
@@ -49,7 +49,9 @@ const TNVsettings nvdefault =
     SSB_MODE,
     "sv",
     "sveta1476",
-    0                     // CRC32
+    2,                  // wspr_start_minute
+    10,                 // wspr_interval
+    0                   // CRC32
 };
 
 static int nv_set_debug (char* val)
@@ -379,6 +381,74 @@ static char* nv_get_wifipass (void)
     return nvdata.wifipass;
 }
 
+static int nv_set_wspr_sta (char *val)
+{
+    int result = 0;
+    uint8_t minute_start;
+    if (0 == val[0])
+        printf("%u\n", nvdata.wspr_sta);
+    else
+    {
+        int scanresult = sscanf(val, "%hhu", &minute_start);
+        if (1 != scanresult)
+        {
+            ESP_LOGE(TAG, "%s(%d): ошибка sscanf для %s", __FUNCTION__, __LINE__, val);
+            result = -1;
+        }
+        else
+        {
+            if (minute_start < 60 && (minute_start % 2) == 0) 
+                nvdata.wspr_sta = minute_start;
+            else
+            {
+                ESP_LOGE(TAG, "Ошибка %s: допустимо 0..58, значение должно быть четным.", val);
+                result = -1;
+            }
+        }
+    }
+    return result;
+}
+
+static char* nv_get_wspr_sta (void)
+{
+    sprintf(paramstr, "%u", nvdata.wspr_sta);
+    return paramstr;
+}
+
+static int nv_set_wspr_int (char *val)
+{
+    int result = 0;
+    uint8_t minute_interval;
+    if (0 == val[0])
+        printf("%u\n", nvdata.wspr_int);
+    else
+    {
+        int scanresult = sscanf(val, "%hhu", &minute_interval);
+        if (1 != scanresult)
+        {
+            ESP_LOGE(TAG, "%s(%d): ошибка sscanf для %s", __FUNCTION__, __LINE__, val);
+            result = -1;
+        }
+        else
+        {
+            if ((minute_interval != 0) && (minute_interval < 34) && ((minute_interval % 2) == 0)) 
+                nvdata.wspr_int = minute_interval;
+            else
+            {
+                ESP_LOGE(TAG, "Ошибка %s: допустимо 2..32, значение должно быть четным.", val);
+                result = -1;
+            }
+        }
+    }
+    return result;
+}
+
+static char* nv_get_wspr_int (void)
+{
+    sprintf(paramstr, "%u", nvdata.wspr_int);
+    return paramstr;
+}
+
 TNVparam nvparam[] =
 {
     {
@@ -440,6 +510,16 @@ TNVparam nvparam[] =
         .name = "wifipass",
         .funcset = nv_set_wifipass,
         .funcget = nv_get_wifipass
+    },
+    {
+        .name = "wspr_sta",
+        .funcset = nv_set_wspr_sta,
+        .funcget = nv_get_wspr_sta
+    },
+    {
+        .name = "wspr_int",
+        .funcset = nv_set_wspr_int,
+        .funcget = nv_get_wspr_int
     },
     {
         .name = NULL
@@ -552,6 +632,10 @@ esp_err_t LoadNV (TNVsettings *pnvs)
         length = WIFI_MAXLENGTH_PASS;
         err = nvs_get_str(my_nvs_handle, "wifipass", pnvs->wifipass, &length);
         if (ESP_OK != err) break;
+        err = nvs_get_u8(my_nvs_handle, "wspr_sta", &pnvs->wspr_sta);
+        if (ESP_OK != err) break;
+        err = nvs_get_u8(my_nvs_handle, "wspr_int", &pnvs->wspr_int);
+        if (ESP_OK != err) break;
         err = nvs_get_u32(my_nvs_handle, "CRC32", &pnvs->CRC32);
     }while(false);
     nvs_close(my_nvs_handle);
@@ -626,6 +710,10 @@ void SaveNV (TNVsettings *pnvs)
         if (ESP_OK != err) break;
         err = nvs_set_str(my_nvs_handle, "wifipass",     pnvs->wifipass);
         if (ESP_OK != err) break;
+        err = nvs_set_u8(my_nvs_handle,  "wspr_sta",     pnvs->wspr_sta);
+        if (ESP_OK != err) break;
+        err = nvs_set_u8(my_nvs_handle,  "wspr_int",     pnvs->wspr_int);
+        if (ESP_OK != err) break;
         pnvs->CRC32 = esp_rom_crc32_le(CRC_SEED, (uint8_t *)pnvs, sizeof(TNVsettings)-sizeof(uint32_t));
         err = nvs_set_u32(my_nvs_handle, "CRC32", pnvs->CRC32);
         if (ESP_OK != err) break;
@@ -663,6 +751,8 @@ void ShowNV(TNVsettings *pnvs)
     printf("\n");
     printf("wifissid     %s\n",     pnvs->wifissid);
     printf("wifipass     %s\n",     pnvs->wifipass);
+    printf("wspr_sta     %u\n",     pnvs->wspr_sta);
+    printf("wspr_int     %u\n",     pnvs->wspr_int);
     printf("CRC32        %08lX\n",  pnvs->CRC32);
 }
 

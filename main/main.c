@@ -107,6 +107,9 @@ void config_pins_output (void)
     io_conf.pin_bit_mask = (1ULL<<BEEPER_BTN);
     gpio_config(&io_conf);
     gpio_set_level(BEEPER_BTN, 0);
+    io_conf.pin_bit_mask = (1ULL<<DEBUG_PIN);
+    gpio_config(&io_conf);
+    gpio_set_level(DEBUG_PIN, 0);
 }
 
 #if CONFIG_EXAMPLE_STORE_HISTORY
@@ -233,16 +236,35 @@ static void blink_mode_indicator (void)
         }
         break;
     case MODE_WSPR_TEST:
-        LED_INV();
+        if (!wspr_active)
+        {
+            LED_INV();
+        }
+        else
+        {
+            if (cnt == 0)
+            {
+                LED(1);
+            }
+            else if (cnt == 5)
+            {
+                LED(0);
+            }
+            if (cnt < 9)
+            {
+                cnt++;
+            }
+            else
+            {
+                cnt = 0;
+            }
+        }
         break;
     }
 }
 
 void app_main(void)
 {
-    time_t now;
-    struct tm timeinfo;
-
     esp_console_repl_t *repl = NULL;
     esp_console_repl_config_t repl_config = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
 
@@ -293,22 +315,22 @@ void app_main(void)
         SaveNV(&nvdata);
     }
 
-    /* get the current time */
-    time(&now);
-    gmtime_r(&now, &timeinfo);
-
     // Is time set? If not, tm_year will be (1970 - 1900).
     //if (timeinfo.tm_year < (2016 - 1900))
     //{
         //obtain_time();
-        check_and_sync_time();
     //}
+
+    // start WSPR transmitter task
+    //  XXX: check priority, use proper define
+    xTaskCreate(wsprTransmitter, "WSPR", 4096, NULL, PRIORITY_WSPR, &wsprTaskHandle);
 
     // start console REPL
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
     bool beeper_activated = false;
     while(1)
     {
+        time_keeper();
         blink_mode_indicator();
         TEvent appevt;
         if (pdFALSE == xQueueReceive(evtq, &appevt, 100 / portTICK_PERIOD_MS))
@@ -326,7 +348,6 @@ void app_main(void)
 ESP_LOGW(TAG, "EVT_TIME_SET_BTN_CLICK");
             Beep();
             reset_minutes_and_seconds();
-            check_and_sync_time();
             break;
         case EVT_TIME_SET_BTN_DOUBLE_CLICK:
 ESP_LOGW(TAG, "EVT_TIME_SET_BTN_DOUBLE_CLICK");
@@ -337,25 +358,16 @@ ESP_LOGW(TAG, "EVT_TIME_SET_BTN_DOUBLE_CLICK");
             {
                 ESP_LOGW(TAG, "MODE_WSPR");
                 mode = MODE_WSPR;
-                // start WSPR transmitter task
-                //  XXX: check priority, use proper define
-                check_and_sync_time();
-                xTaskCreate(wsprTransmitter, "WSPR", 4096, NULL, PRIORITY_WSPR, &wsprTaskHandle);
             }
             else if (MODE_WSPR == mode)
             {
                 ESP_LOGW(TAG, "MODE_TEST");
                 mode = MODE_WSPR_TEST;
-                vTaskDelete(wsprTaskHandle);
-                wspr_active = false;
-                siSynth_OutEn(0, SI5351_OUTPUT);
             }
             else if (MODE_WSPR_TEST == mode)
             {
                 ESP_LOGW(TAG, "MODE_IDLE");
                 mode = MODE_IDLE;
-                wspr_active = false;
-                siSynth_OutEn(0, SI5351_OUTPUT);
             }
             break;
         case EVT_START_BTN_DOUBLE_CLICK:

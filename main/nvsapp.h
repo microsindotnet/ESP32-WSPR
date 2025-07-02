@@ -28,14 +28,16 @@ typedef struct
     uint8_t channel;
     bool GPSused;
     uint32_t xtalfreq;
-    double fK;              // factor for freq quartz correction
+    double fK;                  // factor for freq quartz correction
     float vref;
     uint8_t timezone;
     uint32_t sleepsec;
-    int16_t BFOtx[CHANNEL_MAX];     // offset TX in Hz
-    bool ssbmode;           // 1: SSB, 0: CW
+    int16_t BFOtx[CHANNEL_MAX]; // offset TX in Hz
+    bool ssbmode;               // 1: SSB, 0: CW
     char wifissid[WIFI_MAXLENGTH_SSID];
     char wifipass[WIFI_MAXLENGTH_PASS];
+    uint8_t wspr_sta;           // minute of WSPR start time
+    uint8_t wspr_int;           // WSPR interval in minutes
     uint32_t CRC32;
 }TNVsettings;
 

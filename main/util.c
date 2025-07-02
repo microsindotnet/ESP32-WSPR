@@ -3,6 +3,7 @@
 #include "esp_log.h"
 #include "util.h"
 #include "ds3231.h"
+#include "vars.h"
 
 static const char *TAG = "util";
 
@@ -47,18 +48,18 @@ void set_sys_time(char *hhmmss)
     }
 
     // Get current time (we'll preserve the date)
-    time_t now;
-    struct tm timeinfo;
-    get_sys_time(&now);
-    localtime_r(&now, &timeinfo);
+    time_t now_temp;
+    struct tm timeinfo_temp;
+    get_sys_time(&now_temp);
+    localtime_r(&now_temp, &timeinfo_temp);
 
     // Update just the time components
-    timeinfo.tm_hour = hours;
-    timeinfo.tm_min = minutes;
-    timeinfo.tm_sec = seconds;
+    timeinfo_temp.tm_hour = hours;
+    timeinfo_temp.tm_min = minutes;
+    timeinfo_temp.tm_sec = seconds;
 
     // Convert back to time_t and set system time
-    time_t new_time = mktime(&timeinfo);
+    time_t new_time = mktime(&timeinfo_temp);
     // Приведение системного времени обратно к UTC:
     new_time -= 3 * 3600;
     struct timeval tv = { .tv_sec = new_time, .tv_usec = 0 };
@@ -89,47 +90,52 @@ void set_sys_date(char *yymmdd)
     }
 
     // Get current time (we'll preserve the time portion)
-    time_t now;
-    struct tm timeinfo;
-    time(&now);
-    localtime_r(&now, &timeinfo);
+    time_t now_temp;
+    struct tm timeinfo_temp;
+    time(&now_temp);
+    localtime_r(&now_temp, &timeinfo_temp);
 
     // Update just the date components
-    timeinfo.tm_year = year - 1900; // Years since 1900
-    timeinfo.tm_mon = month - 1;    // Months 0-11
-    timeinfo.tm_mday = day;
+    timeinfo_temp.tm_year = year - 1900; // Years since 1900
+    timeinfo_temp.tm_mon = month - 1;    // Months 0-11
+    timeinfo_temp.tm_mday = day;
 
     // Convert back to time_t and set system time
-    time_t new_time = mktime(&timeinfo);
+    time_t new_time = mktime(&timeinfo_temp);
     struct timeval tv = { .tv_sec = new_time, .tv_usec = 0 };
     settimeofday(&tv, NULL);
 }
 
-int do_timeshow(int argc, char **argv);
+//int do_timeshow(int argc, char **argv);
 
 void check_and_sync_time (void)
 {
-    time_t sys, ds3231;
+    time_t sys;
     get_sys_time(&sys);
-    get_ds3231_time(&ds3231);
-    if(sys != ds3231)
+    if(sys != ds3231time)
     {
-        ESP_LOGW(TAG, "System time differs from RTC. Set system time to RTC.");
-        ESP_LOGW(TAG, "Before:");
-        do_timeshow(0, NULL);
+        //ESP_LOGW(TAG, "System time differs from RTC. Set system time to RTC.");
+        //ESP_LOGW(TAG, "Before:");
+        //do_timeshow(0, NULL);
 
         // Что можно было бы доработать: использовать функцию ds3231_set_esp_with_rtc?
         // И надо проверить, какой вариант работает былстрее.
 
         // Приведение системного времени обратно к UTC:
-        ds3231 -= 3 * 3600;
-        struct timeval tv = { .tv_sec = ds3231, .tv_usec = 0 };
+        struct timeval tv = { .tv_sec = ds3231time - (3 * 3600), .tv_usec = 0 };
         settimeofday(&tv, NULL);
-        ESP_LOGW(TAG, "After:");
+        //ESP_LOGW(TAG, "After:");
     }
     else
     {
-        ESP_LOGI(TAG, "No need sync time.");
+        //ESP_LOGI(TAG, "No need sync time.");
     }
-    do_timeshow(0, NULL);
+    //do_timeshow(0, NULL);
+}
+
+void time_keeper(void)
+{
+    get_ds3231_time(&ds3231time);
+    gmtime_r(&ds3231time, &ds3231timeinfo);
+    check_and_sync_time();
 }
