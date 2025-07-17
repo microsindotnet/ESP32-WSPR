@@ -920,7 +920,14 @@ void wsprTransmitter(void *arg)
     //si5351_init(SI5351_CRYSTAL_LOAD_10PF, CONFIG_XTAL_FREQ, 175310);
     //si5351_start(SI5351_CLK0, txFreq);
 
-    (void)get_wspr_channel_symbols(WSPR_MESSAGE, syms);
+    //(void)get_wspr_channel_symbols(WSPR_MESSAGE, syms);
+    char wspr_message[6+1+4+1+2+1];
+    strcpy(wspr_message, nvdata.callsign);
+    strcat(wspr_message, " ");
+    strcat(wspr_message, nvdata.locator);
+    strcat(wspr_message, " ");
+    strcat(wspr_message, nvdata.rfpower);
+    (void)get_wspr_channel_symbols(wspr_message, syms);
 
     /* send frame */
     while (true)

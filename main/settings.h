@@ -30,5 +30,5 @@
 
 //#define WSPR_MESSAGE "<SA0LEF> JO99bn 10"     // bad
 //#define WSPR_MESSAGE "AJ4VD EL89 3"           // good
-#define WSPR_MESSAGE "UA3AHM K097 23"
+#define WSPR_MESSAGE "UA3AHM KO97 23"
 

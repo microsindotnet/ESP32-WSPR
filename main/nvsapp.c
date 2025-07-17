@@ -49,6 +49,9 @@ const TNVsettings nvdefault =
     SSB_MODE,
     "sv",
     "sveta1476",
+    "UA3AHM",           // callsign
+    "KO97",             // locator
+    "23",               // rflevel
     2,                  // wspr_start_minute
     10,                 // wspr_interval
     0                   // CRC32
@@ -353,7 +356,7 @@ static int nv_set_wifissid (char *val)
     memset(nvdata.wifissid, 0, sizeof(nvdata.wifissid));
     int len = strlen(val);
     if (len >= sizeof(nvdata.wifissid))
-        len--;
+        len = sizeof(nvdata.wifissid)-1;
     memcpy(nvdata.wifissid, val, len);
     return result;
 }
@@ -371,7 +374,7 @@ static int nv_set_wifipass (char *val)
     memset(nvdata.wifipass, 0, sizeof(nvdata.wifipass));
     int len = strlen(val);
     if (len >= sizeof(nvdata.wifipass))
-        len--;
+        len = sizeof(nvdata.wifipass)-1;
     memcpy(nvdata.wifipass, val, len);
     return result;
 }
@@ -379,6 +382,60 @@ static int nv_set_wifipass (char *val)
 static char* nv_get_wifipass (void)
 {
     return nvdata.wifipass;
+}
+
+static int nv_set_callsign (char *val)
+{
+    int result = 0;
+    if (NULL == val)
+        return 1;
+    memset(nvdata.callsign, 0, sizeof(nvdata.callsign));
+    int len = strlen(val);
+    if (len >= sizeof(nvdata.callsign))
+        len = sizeof(nvdata.callsign)-1;
+    memcpy(nvdata.callsign, val, len);
+    return result;
+}
+
+static char* nv_get_callsign (void)
+{
+    return nvdata.callsign;
+}
+
+static int nv_set_locator (char *val)
+{
+    int result = 0;
+    if (NULL == val)
+        return 1;
+    memset(nvdata.locator, 0, sizeof(nvdata.locator));
+    int len = strlen(val);
+    if (len >= sizeof(nvdata.locator))
+        len = sizeof(nvdata.locator)-1;
+    memcpy(nvdata.locator, val, len);
+    return result;
+}
+
+static char* nv_get_locator (void)
+{
+    return nvdata.locator;
+}
+
+static int nv_set_rfpower (char *val)
+{
+    int result = 0;
+    if (NULL == val)
+        return 1;
+    memset(nvdata.rfpower, 0, sizeof(nvdata.rfpower));
+    int len = strlen(val);
+    if (len >= sizeof(nvdata.rfpower))
+        len = sizeof(nvdata.rfpower)-1;
+    memcpy(nvdata.rfpower, val, len);
+    return result;
+}
+
+static char* nv_get_rfpower (void)
+{
+    return nvdata.rfpower;
 }
 
 static int nv_set_wspr_sta (char *val)
@@ -512,6 +569,21 @@ TNVparam nvparam[] =
         .funcget = nv_get_wifipass
     },
     {
+        .name = "callsign",
+        .funcset = nv_set_callsign,
+        .funcget = nv_get_callsign
+    },
+    {
+        .name = "locator",
+        .funcset = nv_set_locator,
+        .funcget = nv_get_locator
+    },
+    {
+        .name = "rfpower",
+        .funcset = nv_set_rfpower,
+        .funcget = nv_get_rfpower
+    },
+    {
         .name = "wspr_sta",
         .funcset = nv_set_wspr_sta,
         .funcget = nv_get_wspr_sta
@@ -632,6 +704,15 @@ esp_err_t LoadNV (TNVsettings *pnvs)
         length = WIFI_MAXLENGTH_PASS;
         err = nvs_get_str(my_nvs_handle, "wifipass", pnvs->wifipass, &length);
         if (ESP_OK != err) break;
+        length = 7;
+        err = nvs_get_str(my_nvs_handle, "callsign", pnvs->callsign, &length);
+        if (ESP_OK != err) break;
+        length = 5;
+        err = nvs_get_str(my_nvs_handle, "locator", pnvs->locator, &length);
+        if (ESP_OK != err) break;
+        length = 3;
+        err = nvs_get_str(my_nvs_handle, "rfpower", pnvs->rfpower, &length);
+        if (ESP_OK != err) break;
         err = nvs_get_u8(my_nvs_handle, "wspr_sta", &pnvs->wspr_sta);
         if (ESP_OK != err) break;
         err = nvs_get_u8(my_nvs_handle, "wspr_int", &pnvs->wspr_int);
@@ -710,6 +791,12 @@ void SaveNV (TNVsettings *pnvs)
         if (ESP_OK != err) break;
         err = nvs_set_str(my_nvs_handle, "wifipass",     pnvs->wifipass);
         if (ESP_OK != err) break;
+        err = nvs_set_str(my_nvs_handle, "callsign",     pnvs->callsign);
+        if (ESP_OK != err) break;
+        err = nvs_set_str(my_nvs_handle, "locator",      pnvs->locator);
+        if (ESP_OK != err) break;
+        err = nvs_set_str(my_nvs_handle, "rfpower",      pnvs->rfpower);
+        if (ESP_OK != err) break;
         err = nvs_set_u8(my_nvs_handle,  "wspr_sta",     pnvs->wspr_sta);
         if (ESP_OK != err) break;
         err = nvs_set_u8(my_nvs_handle,  "wspr_int",     pnvs->wspr_int);
@@ -725,35 +812,6 @@ void SaveNV (TNVsettings *pnvs)
         ESP_LOGE(TAG, "Error SaveNV");
     }
     nvs_close(my_nvs_handle);
-}
-
-void ShowNV(TNVsettings *pnvs)
-{
-    printf("crc_seed     %08lX\n",  pnvs->crc_seed);
-    printf("save_counter %lu\n",    pnvs->save_counter);
-    printf("debug        %u\n",     pnvs->debug);
-    printf("channel      %u\n",     pnvs->channel);
-    printf("GPSused      %u\n",     pnvs->GPSused);
-    printf("xtalfreq     %lu\n",    pnvs->xtalfreq);
-    printf("fK           %0.9lf\n", pnvs->fK);
-    printf("vref         %f\n",     pnvs->vref);
-    printf("timezone     %u\n",     pnvs->timezone);
-    printf("sleepsec     %lu\n",    pnvs->sleepsec);
-    printf("BFOtx:");
-    for(int i=0; i<CHANNEL_MAX; i++)
-        printf(" %u", pnvs->BFOtx[i]);
-    printf("\n");
-    printf("SSB:         ");
-    if (pnvs->ssbmode)
-        printf("USB");
-    else
-        printf("CW");
-    printf("\n");
-    printf("wifissid     %s\n",     pnvs->wifissid);
-    printf("wifipass     %s\n",     pnvs->wifipass);
-    printf("wspr_sta     %u\n",     pnvs->wspr_sta);
-    printf("wspr_int     %u\n",     pnvs->wspr_int);
-    printf("CRC32        %08lX\n",  pnvs->CRC32);
 }
 
 void nvstorageinit (void)

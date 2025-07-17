@@ -36,6 +36,9 @@ typedef struct
     bool ssbmode;               // 1: SSB, 0: CW
     char wifissid[WIFI_MAXLENGTH_SSID];
     char wifipass[WIFI_MAXLENGTH_PASS];
+    char callsign[7];           // позывной, например UA3AHM
+    char locator [5];           // место расположения, например KO97
+    char rfpower [3];           // уровень мощности 0 .. 60 (в децибелах)
     uint8_t wspr_sta;           // minute of WSPR start time
     uint8_t wspr_int;           // WSPR interval in minutes
     uint32_t CRC32;
@@ -48,7 +51,6 @@ esp_err_t LoadNV (TNVsettings *pnvs);
 bool CheckNV (TNVsettings *pnvs);
 void SetDefalutsNV (TNVsettings *pnvs);
 void SaveNV (TNVsettings *pnvs);
-void ShowNV (TNVsettings *pnvs);
 void nvstorageinit (void);
 TNVparam *nv_find_param(char *pname);
 void nv_show_param_names(void);
