@@ -331,7 +331,7 @@ void app_main(void)
     while(1)
     {
         time_keeper();
-        blink_mode_indicator();
+        //blink_mode_indicator();
         TEvent appevt;
         if (pdFALSE == xQueueReceive(evtq, &appevt, 100 / portTICK_PERIOD_MS))
         {
