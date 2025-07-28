@@ -110,6 +110,9 @@ void config_pins_output (void)
     io_conf.pin_bit_mask = (1ULL<<DEBUG_PIN);
     gpio_config(&io_conf);
     gpio_set_level(DEBUG_PIN, 0);
+    io_conf.pin_bit_mask = (1ULL<<SENDER_ON_PIN);
+    gpio_config(&io_conf);
+    gpio_set_level(SENDER_ON_PIN, 0);
 }
 
 #if CONFIG_EXAMPLE_STORE_HISTORY
@@ -331,7 +334,7 @@ void app_main(void)
     while(1)
     {
         time_keeper();
-        //blink_mode_indicator();
+        blink_mode_indicator();
         TEvent appevt;
         if (pdFALSE == xQueueReceive(evtq, &appevt, 100 / portTICK_PERIOD_MS))
         {

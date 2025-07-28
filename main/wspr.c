@@ -903,7 +903,7 @@ static void stop_wspr(void)
     /* stop the baud timer */
     ESP_ERROR_CHECK(esp_timer_stop(periodic_timer));
     wspr_active = false;
-    LED(0);
+    SENDER(0);
 }
 
 void wsprTransmitter(void *arg)
@@ -955,7 +955,7 @@ printf("%s: %f\n", modetxt, f);
         ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer,
                                                  (1000000ULL * 8192) / 12000));
         wspr_active = true;
-        LED(1);
+        SENDER(1);
         /* bang out the rest of the frame under timer control */
 if (nvdata.debug)
 {
