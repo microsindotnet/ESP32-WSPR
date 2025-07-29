@@ -15,4 +15,4 @@
 #define LED(n) ledval = !n;gpio_set_level(LED_PIN, ledval)
 #define LED_INV() {ledval?gpio_set_level(LED_PIN, 0):gpio_set_level(LED_PIN, 1);ledval = !ledval;}
 #define DEBUG(n) {if (n) {gpio_set_level(DEBUG_PIN, 1);} else {gpio_set_level(DEBUG_PIN, 0);}}
-#define SENDER(n) gpio_set_level(SENDER_ON_PIN, n)
+#define SENDER(n) gpio_set_level(SENDER_ON_PIN, n?0:1) // 0 - включен, 1 - выключен
