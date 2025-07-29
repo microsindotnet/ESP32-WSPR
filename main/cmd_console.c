@@ -437,6 +437,7 @@ static int do_info(int argc, char **argv)
     printf("rfpower      %s\n",     nvdata.rfpower);
     printf("wspr_sta     %u\n",     nvdata.wspr_sta);
     printf("wspr_int     %u\n",     nvdata.wspr_int);
+    printf("wsprf        %lu\n",    nvdata.wsprf);
     //printf("CRC32        %08lX\n",  nvdata.CRC32);
     return 0;
 }

@@ -41,6 +41,7 @@ typedef struct
     char rfpower [3];           // уровень мощности 0 .. 60 (в децибелах)
     uint8_t wspr_sta;           // minute of WSPR start time
     uint8_t wspr_int;           // WSPR interval in minutes
+    uint32_t wsprf;             // WSPR frequency in Hz
     uint32_t CRC32;
 }TNVsettings;
 

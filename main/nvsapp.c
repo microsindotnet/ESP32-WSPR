@@ -54,6 +54,7 @@ const TNVsettings nvdefault =
     "23",               // rflevel
     2,                  // wspr_start_minute
     10,                 // wspr_interval
+    WSPR_FREQ_HZ,       // wsprf
     0                   // CRC32
 };
 
@@ -264,12 +265,12 @@ static char* nv_get_timezone (void)
 static int nv_set_sleepsec (char *val)
 {
     int result = 0;
-    uint32_t sleepsec;
+    uint32_t u32tmp;
     if (0 == val[0])
         printf("%lu\n", nvdata.sleepsec);
     else
     {
-        int scanresult = sscanf(val, "%lu", &sleepsec);
+        int scanresult = sscanf(val, "%lu", &u32tmp);
         if (1 != scanresult)
         {
             ESP_LOGE(TAG, "%s(%d): ошибка sscanf для %s", __FUNCTION__, __LINE__, val);
@@ -277,7 +278,7 @@ static int nv_set_sleepsec (char *val)
         }
         else
         {
-            nvdata.sleepsec = sleepsec;
+            nvdata.sleepsec = u32tmp;
         }
     }
     return result;
@@ -286,6 +287,34 @@ static int nv_set_sleepsec (char *val)
 static char* nv_get_sleepsec (void)
 {
     sprintf(paramstr, "%lu", nvdata.sleepsec);
+    return paramstr;
+}
+
+static int nv_set_wsprf (char *val)
+{
+    int result = 0;
+    uint32_t u32tmp;
+    if (0 == val[0])
+        printf("%lu\n", nvdata.wsprf);
+    else
+    {
+        int scanresult = sscanf(val, "%lu", &u32tmp);
+        if (1 != scanresult)
+        {
+            ESP_LOGE(TAG, "%s(%d): ошибка sscanf для %s", __FUNCTION__, __LINE__, val);
+            result = -1;
+        }
+        else
+        {
+            nvdata.wsprf = u32tmp;
+        }
+    }
+    return result;
+}
+
+static char* nv_get_wsprf (void)
+{
+    sprintf(paramstr, "%lu", nvdata.wsprf);
     return paramstr;
 }
 
@@ -594,6 +623,11 @@ TNVparam nvparam[] =
         .funcget = nv_get_wspr_int
     },
     {
+        .name = "wsprf",
+        .funcset = nv_set_wsprf,
+        .funcget = nv_get_wsprf
+    },
+    {
         .name = NULL
     }
 };
@@ -693,7 +727,7 @@ esp_err_t LoadNV (TNVsettings *pnvs)
         err = nvs_get_u8(my_nvs_handle, "timezone", &pnvs->timezone);
         if (ESP_OK != err) break;
         err = nvs_get_u32(my_nvs_handle, "sleepsec", &pnvs->sleepsec);
-        if (ESP_OK != err) break;;
+        if (ESP_OK != err) break;
         err = loadBFOtx(my_nvs_handle, pnvs->BFOtx);
         if (ESP_OK != err) break;
         err = nvs_get_u8(my_nvs_handle, "ssbmode", (uint8_t*)&pnvs->ssbmode);
@@ -716,6 +750,8 @@ esp_err_t LoadNV (TNVsettings *pnvs)
         err = nvs_get_u8(my_nvs_handle, "wspr_sta", &pnvs->wspr_sta);
         if (ESP_OK != err) break;
         err = nvs_get_u8(my_nvs_handle, "wspr_int", &pnvs->wspr_int);
+        if (ESP_OK != err) break;
+        err = nvs_get_u32(my_nvs_handle, "wsprf", &pnvs->wsprf);
         if (ESP_OK != err) break;
         err = nvs_get_u32(my_nvs_handle, "CRC32", &pnvs->CRC32);
     }while(false);
@@ -800,6 +836,8 @@ void SaveNV (TNVsettings *pnvs)
         err = nvs_set_u8(my_nvs_handle,  "wspr_sta",     pnvs->wspr_sta);
         if (ESP_OK != err) break;
         err = nvs_set_u8(my_nvs_handle,  "wspr_int",     pnvs->wspr_int);
+        if (ESP_OK != err) break;
+        err = nvs_set_u32(my_nvs_handle, "wsprf",     pnvs->wsprf);
         if (ESP_OK != err) break;
         pnvs->CRC32 = esp_rom_crc32_le(CRC_SEED, (uint8_t *)pnvs, sizeof(TNVsettings)-sizeof(uint32_t));
         err = nvs_set_u32(my_nvs_handle, "CRC32", pnvs->CRC32);

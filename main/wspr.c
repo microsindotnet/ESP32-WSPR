@@ -850,12 +850,14 @@ static double sym_to_freq(uint8_t sym, bool ssb)
     if (ssb)
     {
         //txFreq = (double)WSPR_FREQ_HZ - 1500 + 50;
-        txFreq = (double)WSPR_FREQ_HZ * nvdata.fK + 2900 + 50;
+        //txFreq = (double)WSPR_FREQ_HZ * nvdata.fK + 2900 + 50;
+        txFreq = (double)nvdata.wsprf * nvdata.fK + 2900 + 50;
         txStep = (double)12000 / 8192;
     }
     else
     {
-        txFreq = (double)WSPR_FREQ_HZ * nvdata.fK + 600 - 50;
+        //txFreq = (double)WSPR_FREQ_HZ * nvdata.fK + 600 - 50;
+        txFreq = (double)nvdata.wsprf * nvdata.fK + 600 - 50;
         txStep = (double)-12000 / 8192;
     }
     
