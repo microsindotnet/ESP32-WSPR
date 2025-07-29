@@ -411,7 +411,7 @@ static int do_info(int argc, char **argv)
 {
     printf("[nvdata]\n");
     //printf("crc_seed     %08lX\n",  nvdata.crc_seed);
-    //printf("save_counter %lu\n",    nvdata.save_counter);
+    printf("save_counter %lu\n",    nvdata.save_counter);
     printf("debug        %u\n",     nvdata.debug);
     printf("channel      %u\n",     nvdata.channel);
     printf("GPSused      %u\n",     nvdata.GPSused);
@@ -420,10 +420,7 @@ static int do_info(int argc, char **argv)
     printf("vref         %f\n",     nvdata.vref);
     printf("timezone     %u\n",     nvdata.timezone);
     printf("sleepsec     %lu\n",    nvdata.sleepsec);
-    //printf("BFOtx:");
-    //for(int i=0; i<CHANNEL_MAX; i++)
-    //    printf(" %u", nvdata.BFOtx[i]);
-    //printf("\n");
+    printf("wsprf        %lu\n",    nvdata.wsprf);
     printf("SSB:         ");
     if (nvdata.ssbmode)
         printf("SSB");
@@ -437,8 +434,7 @@ static int do_info(int argc, char **argv)
     printf("rfpower      %s\n",     nvdata.rfpower);
     printf("wspr_sta     %u\n",     nvdata.wspr_sta);
     printf("wspr_int     %u\n",     nvdata.wspr_int);
-    printf("wsprf        %lu\n",    nvdata.wsprf);
-    //printf("CRC32        %08lX\n",  nvdata.CRC32);
+    printf("CRC32        %08lX\n",  nvdata.CRC32);
     return 0;
 }
 

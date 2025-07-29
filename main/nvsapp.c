@@ -33,19 +33,7 @@ const TNVsettings nvdefault =
     3.278,              // vref
     3,                  // time zone
     60,                 // sleep seconds
-    // BFOtx:
-    {
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-    },
+    WSPR_FREQ_HZ,       // wsprf
     SSB_MODE,
     "sv",
     "sveta1476",
@@ -54,7 +42,6 @@ const TNVsettings nvdefault =
     "23",               // rflevel
     2,                  // wspr_start_minute
     10,                 // wspr_interval
-    WSPR_FREQ_HZ,       // wsprf
     0                   // CRC32
 };
 
@@ -318,38 +305,6 @@ static char* nv_get_wsprf (void)
     return paramstr;
 }
 
-static char* nv_get_BFOtx (void);
-
-static int nv_set_BFOtx (char *val)
-{
-    uint8_t channel;
-    int16_t offset;
-    int result = 0;
-    int scanresult = sscanf(val, "%hhu %hd", &channel, &offset);
-    if (2 == scanresult)
-    {
-        if (channel > 0 && channel < 11)
-            nvdata.BFOtx[channel-1] = offset;
-        else
-        {
-            ESP_LOGE(TAG, "Ошибка %u (допустим канал 1..10)", channel);
-            result = -1;
-        }
-    }
-    else
-    {
-        nv_get_BFOtx();
-    }
-    return result;
-}
-
-static char* nv_get_BFOtx (void)
-{
-    for(int idx=0; idx<CHANNEL_MAX; idx++)
-        printf("%d\n", nvdata.BFOtx[idx]);
-    return "";
-}
-
 static int nv_set_SSB_or_CW (char *val)
 {
     int result = 0;
@@ -578,11 +533,6 @@ TNVparam nvparam[] =
         .funcget = nv_get_sleepsec
     },
     {
-        .name = "BFOtx",
-        .funcset = nv_set_BFOtx,
-        .funcget = nv_get_BFOtx
-    },
-    {
         .name = "ssbmode",
         .funcset = nv_set_SSB_or_CW,
         .funcget = nv_get_SSB_or_CW
@@ -661,36 +611,6 @@ void nv_show_param_names(void)
     }
 }
 
-static char *genBFOname (int i)
-{
-    static char result[10];
-    memset(result, 0, sizeof(result));
-    sprintf(result, "BFOtx%i", i);
-    return result;
-}
-
-static esp_err_t saveBFOtx (nvs_handle_t nvsh, int16_t *bfotable)
-{
-    esp_err_t err = ESP_OK;
-    for (int i=0; i<CHANNEL_MAX; i++)
-    {
-        err = nvs_set_i16(nvsh, genBFOname(i), bfotable[i]);
-        if (ESP_OK != err) break;
-    }
-    return err;
-}
-
-static esp_err_t loadBFOtx (nvs_handle_t nvsh, int16_t *bfotable)
-{
-    esp_err_t err = ESP_OK;
-    for (int i=0; i<CHANNEL_MAX; i++)
-    {
-        err = nvs_get_i16(nvsh, genBFOname(i), bfotable+i);
-        if (ESP_OK != err) break;
-    }
-    return err;
-}
-
 esp_err_t LoadNV (TNVsettings *pnvs)
 {
     esp_err_t err;
@@ -728,7 +648,7 @@ esp_err_t LoadNV (TNVsettings *pnvs)
         if (ESP_OK != err) break;
         err = nvs_get_u32(my_nvs_handle, "sleepsec", &pnvs->sleepsec);
         if (ESP_OK != err) break;
-        err = loadBFOtx(my_nvs_handle, pnvs->BFOtx);
+        err = nvs_get_u32(my_nvs_handle, "wsprf", &pnvs->wsprf);
         if (ESP_OK != err) break;
         err = nvs_get_u8(my_nvs_handle, "ssbmode", (uint8_t*)&pnvs->ssbmode);
         if (ESP_OK != err) break;
@@ -750,8 +670,6 @@ esp_err_t LoadNV (TNVsettings *pnvs)
         err = nvs_get_u8(my_nvs_handle, "wspr_sta", &pnvs->wspr_sta);
         if (ESP_OK != err) break;
         err = nvs_get_u8(my_nvs_handle, "wspr_int", &pnvs->wspr_int);
-        if (ESP_OK != err) break;
-        err = nvs_get_u32(my_nvs_handle, "wsprf", &pnvs->wsprf);
         if (ESP_OK != err) break;
         err = nvs_get_u32(my_nvs_handle, "CRC32", &pnvs->CRC32);
     }while(false);
@@ -819,7 +737,7 @@ void SaveNV (TNVsettings *pnvs)
         if (ESP_OK != err) break;
         err = nvs_set_u32(my_nvs_handle, "sleepsec",     pnvs->sleepsec);
         if (ESP_OK != err) break;
-        err = saveBFOtx(my_nvs_handle, pnvs->BFOtx);
+        err = nvs_set_u32(my_nvs_handle, "wsprf",        pnvs->wsprf);
         if (ESP_OK != err) break;
         err = nvs_set_u8(my_nvs_handle,  "ssbmode",      pnvs->ssbmode);
         if (ESP_OK != err) break;
@@ -836,8 +754,6 @@ void SaveNV (TNVsettings *pnvs)
         err = nvs_set_u8(my_nvs_handle,  "wspr_sta",     pnvs->wspr_sta);
         if (ESP_OK != err) break;
         err = nvs_set_u8(my_nvs_handle,  "wspr_int",     pnvs->wspr_int);
-        if (ESP_OK != err) break;
-        err = nvs_set_u32(my_nvs_handle, "wsprf",     pnvs->wsprf);
         if (ESP_OK != err) break;
         pnvs->CRC32 = esp_rom_crc32_le(CRC_SEED, (uint8_t *)pnvs, sizeof(TNVsettings)-sizeof(uint32_t));
         err = nvs_set_u32(my_nvs_handle, "CRC32", pnvs->CRC32);

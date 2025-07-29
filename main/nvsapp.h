@@ -32,7 +32,7 @@ typedef struct
     float vref;
     uint8_t timezone;
     uint32_t sleepsec;
-    int16_t BFOtx[CHANNEL_MAX]; // offset TX in Hz
+    uint32_t wsprf;             // WSPR frequency in Hz
     bool ssbmode;               // 1: SSB, 0: CW
     char wifissid[WIFI_MAXLENGTH_SSID];
     char wifipass[WIFI_MAXLENGTH_PASS];
@@ -41,7 +41,6 @@ typedef struct
     char rfpower [3];           // уровень мощности 0 .. 60 (в децибелах)
     uint8_t wspr_sta;           // minute of WSPR start time
     uint8_t wspr_int;           // WSPR interval in minutes
-    uint32_t wsprf;             // WSPR frequency in Hz
     uint32_t CRC32;
 }TNVsettings;
 
