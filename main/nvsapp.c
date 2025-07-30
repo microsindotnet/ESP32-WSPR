@@ -641,7 +641,7 @@ esp_err_t LoadNV (TNVsettings *pnvs)
         if (ESP_OK != err) break;
         err = nvs_get_u32(my_nvs_handle, "fK1",      &tempval.d32[1]);
         if (ESP_OK != err) break;
-        nvdata.fK = tempval.d;
+        pnvs->fK = tempval.d;
         err = nvs_get_u32(my_nvs_handle, "vref", (uint32_t*)&pnvs->vref);
         if (ESP_OK != err) break;
         err = nvs_get_u8(my_nvs_handle, "timezone", &pnvs->timezone);
