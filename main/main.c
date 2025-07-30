@@ -112,7 +112,7 @@ void config_pins_output (void)
     gpio_set_level(DEBUG_PIN, 0);
     io_conf.pin_bit_mask = (1ULL<<SENDER_ON_PIN);
     gpio_config(&io_conf);
-    gpio_set_level(SENDER_ON_PIN, 0);
+    SENDER(0);
 }
 
 #if CONFIG_EXAMPLE_STORE_HISTORY
