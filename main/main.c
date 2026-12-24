@@ -104,9 +104,9 @@ void config_pins_output (void)
     gpio_hold_dis(SI5351_EN);
     gpio_config(&io_conf);
     gpio_set_level(SI5351_EN, 1);
-    io_conf.pin_bit_mask = (1ULL<<BEEPER_BTN);
+    io_conf.pin_bit_mask = (1ULL<<BEEPER_PIN);
     gpio_config(&io_conf);
-    gpio_set_level(BEEPER_BTN, 0);
+    gpio_set_level(BEEPER_PIN, 0);
     io_conf.pin_bit_mask = (1ULL<<DEBUG_PIN);
     gpio_config(&io_conf);
     gpio_set_level(DEBUG_PIN, 0);
@@ -340,7 +340,7 @@ void app_main(void)
         {
             if (beeper_activated)
             {
-                gpio_set_level(BEEPER_BTN, 0);
+                gpio_set_level(BEEPER_PIN, 0);
                 beeper_activated = false;
             }
             continue;
@@ -377,7 +377,7 @@ ESP_LOGW(TAG, "EVT_TIME_SET_BTN_DOUBLE_CLICK");
 ESP_LOGW("", "EVT_START_BTN_DOUBLE_CLICK");
             break;
         case EVT_BEEP:
-            gpio_set_level(BEEPER_BTN, 1);
+            gpio_set_level(BEEPER_PIN, 1);
             beeper_activated = true;
             break;
             

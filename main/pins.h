@@ -3,7 +3,7 @@
 #include "vars.h"
 
 #define DEBUG_PIN       0  // отладочный пин
-#define BEEPER_BTN      1  // пищалка, активируется единичкой 
+#define BEEPER_PIN      1  // пищалка, активируется единичкой 
 #define START_BTN       2  // кнопка запуска передачи WSPR 
 #define SI5351_EN       3  // синтезатор si5351, включение питания
 #define SENDER_ON_PIN   5  // единичка включает передатчик 

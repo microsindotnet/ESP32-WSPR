@@ -1,8 +1,10 @@
 #!/bin/bash
 
 PROJECTFOLDER=$(basename "$PWD")
+DEST_FOLDER=ESP32
+
 ARCHIVE=$PROJECTFOLDER.zip
-ARCHIVEFOLDER=$HOME/\!MyDoc/floppi/ESP32/$PROJECTFOLDER
+ARCHIVEFOLDER=$HOME/\!MyDoc/floppi/$DEST_FOLDER/$PROJECTFOLDER
 
 if ! [ -d $ARCHIVEFOLDER ]
 then
@@ -11,7 +13,6 @@ fi
 
 cd ..
 
-echo $PROJECTFOLDER'/build/*' > ./$PROJECTFOLDER/excludezip.txt
 zip -r $ARCHIVE $PROJECTFOLDER -x@./$PROJECTFOLDER/excludezip.txt
 
 #zip -r $ARCHIVE $PROJECTFOLDER -x "**/app-spotter/binaries/*"
